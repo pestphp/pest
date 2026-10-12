@@ -5,6 +5,7 @@ use Pest\Plugins\Parallel\Support\SlowestFirst;
 use Pest\Plugins\Shard;
 use Pest\Subscribers\EnsureShardTimingsAreCollected;
 use Pest\Support\Arr;
+use Pest\TestSuite;
 use SebastianBergmann\CliParser\Parser;
 use Symfony\Component\Console\Input\ArgvInput;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -1120,4 +1121,38 @@ describe('units', function (): void {
             unlink($path);
         }
     });
+});
+
+describe('PEST_SHARD_FILE', function (): void {
+    afterEach(function (): void {
+        putenv('PEST_SHARD_FILE');
+
+        $reflection = new ReflectionClass(Shard::class);
+        $reflection->getProperty('timingsFilename')->setValue(null, null);
+        $reflection->getProperty('collectedTimings')->setValue(null, null);
+        $reflection->getProperty('shard')->setValue(null, null);
+        $reflection->getProperty('shardsOutdated')->setValue(null, false);
+    });
+
+    it('resolves a relative path against the project root', function (): void {
+        putenv('PEST_SHARD_FILE=tests/.pest/browser-shards.json');
+
+        $shard = new Shard(new BufferedOutput);
+
+        expect(new ReflectionClass($shard)->getMethod('shardsPath')->invoke($shard))
+            ->toBe(TestSuite::getInstance()->rootPath.DIRECTORY_SEPARATOR.'tests/.pest/browser-shards.json');
+    });
+
+    it('uses an absolute path as is', function (string $path): void {
+        putenv('PEST_SHARD_FILE='.$path);
+
+        $shard = new Shard(new BufferedOutput);
+
+        expect(new ReflectionClass($shard)->getMethod('shardsPath')->invoke($shard))->toBe($path);
+    })->with([
+        '/tmp/shards.json',
+        'C:\\shards\\shards.json',
+        'C:/shards/shards.json',
+        '\\\\server\\share\\shards.json',
+    ]);
 });
