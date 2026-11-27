@@ -1688,7 +1688,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
         }
 
         if (! $this->piggybackCoverage && ! in_array('--no-coverage', $arguments, true)) {
-            $arguments[] = '--no-coverage';
+            $arguments = $this->pushArgument('--no-coverage', $arguments);
         }
 
         if (Parallel::isEnabled()) {

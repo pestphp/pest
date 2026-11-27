@@ -162,3 +162,9 @@ test('parallel group-filtered run still fails when the selection matches no test
     expect(removeAnsiEscapeSequences($process->getOutput()))->toContain('No tests found.')
         ->and($process->getExitCode())->toBe(1);
 })->skipOnWindows();
+
+test('parallel accepts a path after the option separator', function () use ($run): void {
+    expect($run('--', 'tests/Fixtures/ExampleTest.php'))
+        ->toContain('Tests:    1 passed (1 assertions)')
+        ->toContain('Parallel: 3 processes');
+})->skipOnWindows();

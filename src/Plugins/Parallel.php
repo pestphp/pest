@@ -182,7 +182,7 @@ final class Parallel implements HandlesArguments
     {
         $argv = new ArgvInput;
         if ($argv->hasParameterOption('--teamcity')) {
-            $arguments[] = '--teamcity';
+            $arguments = $this->pushArgument('--teamcity', $arguments);
         }
 
         return $arguments;
