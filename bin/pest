@@ -20,7 +20,6 @@ use Symfony\Component\Console\Input\ArgvInput;
 use Symfony\Component\Console\Output\ConsoleOutput;
 
 (static function () {
-    // Ensures Collision's Printer is registered.
     $_SERVER['COLLISION_PRINTER'] = 'DefaultPrinter';
 
     $arguments = $originalArguments = $_SERVER['argv'];
@@ -123,8 +122,7 @@ use Symfony\Component\Console\Output\ConsoleOutput;
         }
 
         if ($value === '--teamcity') {
-            unset($arguments[$key]);
-            $arguments[] = '--no-output';
+            $arguments[$key] = '--no-output';
             unset($_SERVER['COLLISION_PRINTER']);
         }
     }
@@ -143,7 +141,6 @@ use Symfony\Component\Console\Output\ConsoleOutput;
 
     $isOptionValue = false;
 
-    // Convert namespace-style arguments (e.g. Tests\Unit\TestName) to file paths.
     foreach ($arguments as $key => $value) {
         if ($isOptionValue) {
             $isOptionValue = false;
@@ -173,7 +170,6 @@ use Symfony\Component\Console\Output\ConsoleOutput;
             continue;
         }
 
-        // Try lowercasing the first directory segment (e.g. Tests -> tests).
         $segments = explode(DIRECTORY_SEPARATOR, $path);
         $segments[0] = lcfirst($segments[0]);
         $lowercasedPath = implode(DIRECTORY_SEPARATOR, $segments);
@@ -183,7 +179,6 @@ use Symfony\Component\Console\Output\ConsoleOutput;
         }
     }
 
-    // Used when Pest is required using composer.
     $autoloadPath = $GLOBALS['_composer_autoload_path'] ?? dirname(__DIR__, 3).'/autoload.php';
 
     if (! is_file($autoloadPath)) {

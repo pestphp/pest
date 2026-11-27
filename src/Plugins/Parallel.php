@@ -79,9 +79,6 @@ final class Parallel implements HandlesArguments
         return null;
     }
 
-    /**
-     * {@inheritdoc}
-     */
     public function handleArguments(array $arguments): array
     {
         if ($this->hasArgumentsThatWouldBeFasterWithoutParallel()) {

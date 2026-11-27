@@ -47,14 +47,8 @@ final class Coverage implements AddsOutput, HandlesArguments
 
     public bool $showOnlyCovered = false;
 
-    public function __construct(private readonly OutputInterface $output)
-    {
-        //
-    }
+    public function __construct(private readonly OutputInterface $output) {}
 
-    /**
-     * {@inheritdoc}
-     */
     public function handleArguments(array $originals): array
     {
         [$arguments, $originals] = $this->extractOwnArguments($originals);
@@ -68,8 +62,8 @@ final class Coverage implements AddsOutput, HandlesArguments
         $input = new ArgvInput($arguments, new InputDefinition($inputs));
         if ((bool) $input->getOption(self::COVERAGE_OPTION)) {
             $this->coverage = true;
-            $originals[] = '--coverage-php';
-            $originals[] = \Pest\Support\Coverage::getPath();
+            $originals = $this->pushArgument('--coverage-php', $originals);
+            $originals = $this->pushArgument(\Pest\Support\Coverage::getPath(), $originals);
 
             if (! \Pest\Support\Coverage::isAvailable()) {
                 if (\Pest\Support\Coverage::usingXdebug()) {
@@ -158,9 +152,6 @@ final class Coverage implements AddsOutput, HandlesArguments
         return [['', ...$owned], $forwarded];
     }
 
-    /**
-     * {@inheritdoc}
-     */
     public function addOutput(int $exitCode): int
     {
         if (Parallel::isWorker()) {

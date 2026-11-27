@@ -98,9 +98,7 @@ final class Shard implements AddsOutput, HandlesArguments, Terminable
 
     public function __construct(
         private readonly OutputInterface $output,
-    ) {
-        //
-    }
+    ) {}
 
     public static function useTimingsFile(string $filename): void
     {
@@ -144,9 +142,6 @@ final class Shard implements AddsOutput, HandlesArguments, Terminable
         return self::$ownership[$unit];
     }
 
-    /**
-     * {@inheritDoc}
-     */
     public function handleArguments(array $arguments): array
     {
         if ($this->hasArgument('--update-shards', $arguments)) {
@@ -220,7 +215,8 @@ final class Shard implements AddsOutput, HandlesArguments, Terminable
 
         $this->ensureFilterLengthIsSafe($filter);
 
-        $arguments = [...$arguments, '--filter', $filter];
+        $arguments = $this->pushArgument('--filter', $arguments);
+        $arguments = $this->pushArgument($filter, $arguments);
 
         if ($this->hasArgument('--do-not-fail-on-empty-test-suite', $arguments) || $this->hasArgument('--fail-on-empty-test-suite', $arguments)) {
             return $arguments;
@@ -350,7 +346,7 @@ final class Shard implements AddsOutput, HandlesArguments, Terminable
             }
         }
 
-        return [PHP_BINARY, ...$filtered, '--test-directory='.$testPath, '--list-tests'];
+        return [PHP_BINARY, ...$this->pushArgument('--list-tests', $this->pushArgument('--test-directory='.$testPath, $filtered))];
     }
 
     /**

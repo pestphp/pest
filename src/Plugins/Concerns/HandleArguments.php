@@ -33,6 +33,7 @@ trait HandleArguments
      */
     public function pushArgument(string $argument, array $arguments): array
     {
+        $arguments = array_values($arguments);
         $endOfOptionsPosition = array_search('--', $arguments, true);
 
         if ($endOfOptionsPosition === false) {
