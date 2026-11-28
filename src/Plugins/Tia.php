@@ -216,6 +216,8 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
 
     private bool $writesSuppressed = false;
 
+    private bool $tiaEnabled = false;
+
     private bool $dirtyExternalSourcesResolved = false;
 
     /** @var array<int, string>|null */
@@ -576,6 +578,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
             $this->writesSuppressed = true;
         }
         $enabled = ! $disabled && ($cliEnabled || $alwaysEnabled);
+        $this->tiaEnabled = $enabled;
         $filteredRequested = $this->hasArgument(self::FILTERED_OPTION, $arguments) || self::envFlagEnabled(self::ENV_FILTERED) || $watchPatterns->isFiltered();
         $this->filteredMode = $filteredRequested
             && ! $partial
@@ -773,6 +776,13 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
         if ($this->resultsOnlyWrites) {
             $this->snapshotTestResults(complete: false);
 
+            return $exitCode;
+        }
+
+        if (! $this->tiaEnabled
+            && ! $this->forceRefetch
+            && (string) Parallel::getGlobal(self::RECORDING_GLOBAL) !== '1'
+            && (string) Parallel::getGlobal(self::REPLAYING_GLOBAL) !== '1') {
             return $exitCode;
         }
 
