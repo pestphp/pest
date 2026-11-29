@@ -1906,6 +1906,7 @@
   ✓ it gives the median time to a file without a timing
   ✓ it sorts a group of files by the sum of their times
   ✓ it finds the file of a pest test class without its P prefix
+  ✓ it finds the file of a phpunit test class that declares its own private $__filename
   ✓ it ignores a test class that is not loaded
   ✓ it orders the files only when the run has no execution order of its own with dataset "default"
   ✓ it orders the files only when the run has no execution order of its own with dataset "random"
@@ -2921,4 +2922,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 45 skipped, 2170 passed (4752 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 45 skipped, 2171 passed (4753 assertions)
