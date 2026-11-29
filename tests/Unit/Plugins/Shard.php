@@ -1,6 +1,7 @@
 <?php
 
 use Pest\Exceptions\InvalidOption;
+use Pest\Plugins\Parallel\Support\SlowestFirst;
 use Pest\Plugins\Shard;
 use Pest\Subscribers\EnsureShardTimingsAreCollected;
 use Pest\Support\Arr;
@@ -1005,6 +1006,24 @@ describe('units', function (): void {
             file_put_contents($path, '{not json');
 
             expect($shard->timingsByClass())->toBeEmpty();
+        } finally {
+            @unlink($path);
+        }
+    });
+
+    it('keeps the suite order when the shards file names a numeric test class', function (): void {
+        $shard = new Shard(new BufferedOutput);
+
+        Shard::useTimingsFile('parallel-numeric-class-fixture.json');
+
+        $path = new ReflectionClass($shard)->getMethod('shardsPath')->invoke($shard);
+
+        try {
+            file_put_contents($path, json_encode(['timings' => ['123' => 1.0]]));
+
+            $groups = [['/a/FirstTest.php'], ['/b/SecondTest.php']];
+
+            expect(SlowestFirst::fromClassTimings($shard->timingsByClass())->order($groups))->toBe($groups);
         } finally {
             @unlink($path);
         }

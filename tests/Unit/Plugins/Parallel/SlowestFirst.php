@@ -125,3 +125,19 @@ it('orders the files only when the run has no execution order of its own', funct
     'defects' => [false, TestSuiteSorter::ORDER_DEFAULT, TestSuiteSorter::ORDER_DEFECTS_FIRST, false],
     'explicit default' => [true, TestSuiteSorter::ORDER_DEFAULT, TestSuiteSorter::ORDER_DEFAULT, false],
 ]);
+
+it('sees an execution order that the configuration file declares', function (string $attributes, bool $declared): void {
+    $file = tempnam(sys_get_temp_dir(), 'pest-slowest-first-');
+
+    try {
+        file_put_contents($file, "<?xml version=\"1.0\"?>\n<phpunit{$attributes}></phpunit>\n");
+
+        expect(SlowestFirst::configurationDeclaresExecutionOrder($file))->toBe($declared);
+    } finally {
+        @unlink($file);
+    }
+})->with([
+    'no attribute' => ['', false],
+    'explicit default' => [' executionOrder="default"', true],
+    'other attributes' => [' colors="true"', false],
+]);

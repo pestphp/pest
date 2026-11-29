@@ -241,7 +241,10 @@ final class WrapperRunner implements RunnerInterface
     {
         $configuration = $this->options->configuration;
 
-        if (! SlowestFirst::appliesTo(isset($this->options->phpunitOptions['order-by']), $configuration->executionOrder(), $configuration->executionOrderDefects())) {
+        $orderGiven = isset($this->options->phpunitOptions['order-by'])
+            || ($configuration->hasConfigurationFile() && SlowestFirst::configurationDeclaresExecutionOrder($configuration->configurationFile()));
+
+        if (! SlowestFirst::appliesTo($orderGiven, $configuration->executionOrder(), $configuration->executionOrderDefects())) {
             return $groups;
         }
 

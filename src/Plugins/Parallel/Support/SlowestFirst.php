@@ -6,6 +6,7 @@ namespace Pest\Plugins\Parallel\Support;
 
 use Pest\Contracts\HasPrintableTestCaseName;
 use PHPUnit\Runner\TestSuiteSorter;
+use PHPUnit\Util\Xml\Loader;
 use ReflectionClass;
 
 /**
@@ -25,6 +26,11 @@ final readonly class SlowestFirst
             && $executionOrderDefects === TestSuiteSorter::ORDER_DEFAULT;
     }
 
+    public static function configurationDeclaresExecutionOrder(string $configurationFile): bool
+    {
+        return new Loader()->loadFile($configurationFile)->documentElement?->hasAttribute('executionOrder') ?? false;
+    }
+
     /**
      * @param  array<string, float>  $timingsByClass
      */
@@ -33,7 +39,7 @@ final readonly class SlowestFirst
         $timingsByFile = [];
 
         foreach ($timingsByClass as $class => $seconds) {
-            $file = self::fileOf($class);
+            $file = self::fileOf((string) $class);
 
             if ($file !== null) {
                 $timingsByFile[$file] = ($timingsByFile[$file] ?? 0.0) + $seconds;
