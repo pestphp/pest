@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Pest\Plugins\Tia;
 
 use Pest\Support\Git;
+use Symfony\Component\Process\Exception\ProcessTimedOutException;
 
 /**
  * @internal
@@ -134,12 +135,20 @@ final class Storage
 
     private static function rawOriginUrl(string $projectRoot): ?string
     {
-        return new Git($projectRoot)->originUrl();
+        try {
+            return new Git($projectRoot)->originUrl();
+        } catch (ProcessTimedOutException) {
+            return null;
+        }
     }
 
     private static function gitPrefix(string $projectRoot): string
     {
-        return new Git($projectRoot)->pathPrefix();
+        try {
+            return new Git($projectRoot)->pathPrefix();
+        } catch (ProcessTimedOutException) {
+            return '';
+        }
     }
 
     private static function slug(string $name): string
