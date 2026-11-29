@@ -142,6 +142,101 @@ final readonly class Git
         return $this->raw(['show', $sha.':'.$path]);
     }
 
+    /**
+     * @param  list<string>  $paths
+     * @return list<string|null>|null
+     */
+    public function showMany(string $sha, array $paths): ?array
+    {
+        $batchable = array_values(array_filter($paths, $this->fitsBatchLine(...)));
+        $objects = [];
+
+        if ($batchable !== []) {
+            $result = $this->result(
+                ['cat-file', '--batch'],
+                implode('', array_map(static fn (string $path): string => $sha.':'.$path."\n", $batchable)),
+            );
+
+            if ($result['exitCode'] !== 0) {
+                return null;
+            }
+
+            $objects = $this->parseBatch($result['output'], count($batchable));
+
+            if ($objects === null) {
+                return null;
+            }
+        }
+
+        $contents = [];
+        $next = 0;
+
+        foreach ($paths as $path) {
+            if (! $this->fitsBatchLine($path)) {
+                $contents[] = $this->show($sha, $path);
+
+                continue;
+            }
+
+            $object = $objects[$next++];
+
+            $contents[] = match (true) {
+                $object === null => null,
+                $object['type'] === 'blob' => $object['content'],
+                default => $this->show($sha, $path),
+            };
+        }
+
+        return $contents;
+    }
+
+    private function fitsBatchLine(string $path): bool
+    {
+        return ! str_contains($path, "\n") && ! str_ends_with($path, "\r");
+    }
+
+    /**
+     * @return list<array{type: string, content: string}|null>|null
+     */
+    private function parseBatch(string $output, int $expected): ?array
+    {
+        $objects = [];
+        $offset = 0;
+        $length = strlen($output);
+
+        while (count($objects) < $expected) {
+            $headerEnd = strpos($output, "\n", $offset);
+
+            if ($headerEnd === false) {
+                return null;
+            }
+
+            $header = substr($output, $offset, $headerEnd - $offset);
+            $offset = $headerEnd + 1;
+
+            if (preg_match('/^[0-9a-f]+ ([a-z]+) (\d+)$/', $header, $matches) !== 1) {
+                if (str_ends_with($header, ' missing') || str_ends_with($header, ' ambiguous')) {
+                    $objects[] = null;
+
+                    continue;
+                }
+
+                return null;
+            }
+
+            $size = (int) $matches[2];
+
+            if ($offset + $size + 1 > $length || $output[$offset + $size] !== "\n") {
+                return null;
+            }
+
+            $objects[] = ['type' => $matches[1], 'content' => substr($output, $offset, $size)];
+            $offset += $size + 1;
+        }
+
+        return $offset === $length ? $objects : null;
+    }
+
     public function repositoryRoot(): ?string
     {
         $root = $this->outputLine(['rev-parse', '--show-toplevel']);

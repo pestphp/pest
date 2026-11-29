@@ -312,36 +312,37 @@ final class ChangedFiles
      */
     private function filterBehaviourallyUnchanged(array $files, string $sha): array
     {
-        $remaining = [];
+        $files = array_values($files);
+        $currentHashes = array_map($this->currentHash(...), $files);
+        $present = array_keys(array_filter($currentHashes, static fn (?string $hash): bool => $hash !== null));
+        $baselineContents = $this->contentsAtSha($sha, array_map(static fn (int $index): string => $files[$index], $present));
+        $unchanged = [];
 
-        foreach ($files as $file) {
-            $currentHash = $this->currentHash($file);
+        foreach ($present as $position => $index) {
+            $baselineContent = $baselineContents[$position];
 
-            if ($currentHash === null) {
-                $remaining[] = $file;
-
-                continue;
-            }
-
-            $baselineContent = $this->contentAtSha($sha, $file);
-
-            if ($baselineContent === null) {
-                $remaining[] = $file;
-
-                continue;
-            }
-
-            if ($currentHash !== ContentHash::ofContent($file, $baselineContent)) {
-                $remaining[] = $file;
+            if ($baselineContent !== null && $currentHashes[$index] === ContentHash::ofContent($files[$index], $baselineContent)) {
+                $unchanged[$index] = true;
             }
         }
 
-        return $remaining;
+        return array_values(array_filter($files, static fn (int $index): bool => ! isset($unchanged[$index]), ARRAY_FILTER_USE_KEY));
     }
 
-    private function contentAtSha(string $sha, string $path): ?string
+    /**
+     * @param  list<string>  $paths
+     * @return list<string|null>
+     */
+    private function contentsAtSha(string $sha, array $paths): array
     {
-        return $this->git->show($sha, $this->gitPrefix().$path);
+        if ($paths === []) {
+            return [];
+        }
+
+        $repositoryPaths = array_map(fn (string $path): string => $this->gitPrefix().$path, $paths);
+
+        return $this->scan()->showMany($sha, $repositoryPaths)
+            ?? array_map(fn (string $path): ?string => $this->git->show($sha, $path), $repositoryPaths);
     }
 
     private function filterIgnoredOutsideProject(): void

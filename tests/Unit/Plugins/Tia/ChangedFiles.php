@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Pest\Plugins\Tia\ChangedFiles;
 use Pest\Plugins\Tia\ExternalSources;
 use Pest\Plugins\Tia\Fingerprint;
+use Pest\Support\Git;
 use Symfony\Component\Process\Process;
 use Tests\Fixtures\Tia\GitRepo;
 use Tests\Fixtures\Tia\Project;
@@ -442,3 +443,52 @@ it('keeps a branch whose name is a number as a string', function (): void {
 
     expect(new ChangedFiles($project->path())->branchNames())->toBe(['123', 'master']);
 });
+
+it('reads the baseline of many changed files and keeps their order', function (): void {
+    $monorepo = tiaMonorepoRepository();
+    $project = $monorepo['project'];
+
+    foreach (['a', 'b', 'c', 'd', 'e'] as $name) {
+        file_put_contents($project.'/app/'.$name.'.php', "<?php\n\$".$name." = 1;\n");
+    }
+
+    $monorepo['repo']->commit('Add the files');
+    $sha = $monorepo['repo']->sha();
+
+    file_put_contents($project.'/app/a.php', "<?php\n\$a = 2;\n");
+    file_put_contents($project.'/app/c.php', "<?php\n\$c = 2;\n");
+    $monorepo['repo']->commit('Change a and c');
+
+    file_put_contents($project.'/app/c.php', "<?php\n\$c = 1;\n");
+    file_put_contents($project.'/app/d.php', "<?php\n\$d = 2;\n");
+    unlink($project.'/app/b.php');
+    file_put_contents($project.'/app/new.php', "<?php\n\$new = 1;\n");
+
+    expect(new ChangedFiles($project)->since($sha))
+        ->toBe(['app/a.php', 'app/b.php', 'app/d.php', 'app/new.php']);
+})->skipOnWindows();
+
+it('reads many baselines with one call and gives the same content as one call per file', function (): void {
+    $monorepo = tiaMonorepoRepository();
+    $root = $monorepo['root'];
+
+    file_put_contents($root.'/empty.txt', '');
+    file_put_contents($root.'/binary.bin', "\x00\n\x01\n\n");
+    file_put_contents($root."/new\nline.txt", "line\n");
+    file_put_contents($root."/return.txt\r", "carriage\n");
+    $monorepo['repo']->commit('Add the files');
+
+    $git = new Git($root);
+    $sha = $monorepo['repo']->sha();
+    $paths = ['backend/app/Service.php', 'missing.php', 'empty.txt', 'backend', "new\nline.txt", 'binary.bin', "return.txt\r", 'frontend/widget.php'];
+
+    expect($git->showMany($sha, $paths))
+        ->toBe(array_map(static fn (string $path): ?string => $git->show($sha, $path), $paths))
+        ->and($git->showMany($sha, $paths)[3])->toStartWith('tree ');
+})->skipOnWindows();
+
+it('reads no baseline when the commit does not exist', function (): void {
+    $monorepo = tiaMonorepoRepository();
+
+    expect(new Git($monorepo['root'])->showMany(str_repeat('0', 40), ['backend/app/Service.php']))->toBe([null]);
+})->skipOnWindows();
