@@ -58,3 +58,38 @@ describe('activateLinkTracking()', function (): void {
         expect($recorder->perTestTables())->toBeEmpty();
     });
 });
+
+describe('restrictCoverageToSourceScope()', function (): void {
+    it('does not trace a file outside the source scope with xdebug', function (): void {
+        $directory = sys_get_temp_dir().DIRECTORY_SEPARATOR.'pest-tia-xdebug-filter-'.bin2hex(random_bytes(4));
+        mkdir($directory);
+        $outsideFile = $directory.DIRECTORY_SEPARATOR.'outside.php';
+        $function = 'pest_tia_outside_'.bin2hex(random_bytes(4));
+        file_put_contents($outsideFile, "<?php\nfunction {$function}(): int\n{\n    return 1;\n}\n");
+        $outsideFile = (string) realpath($outsideFile);
+
+        $recorder = new Recorder;
+        $recorder->activate();
+        $recorder->restrictCoverageToSourceScope();
+
+        try {
+            require $outsideFile;
+
+            \xdebug_start_code_coverage();
+            $function();
+            $traced = array_keys(\xdebug_get_code_coverage());
+            \xdebug_stop_code_coverage();
+        } finally {
+            $recorder->reset();
+            unlink($outsideFile);
+            rmdir($directory);
+        }
+
+        expect($traced)
+            ->not->toContain($outsideFile)
+            ->toContain(__FILE__);
+    })->skip(
+        ! function_exists('xdebug_info') || ! in_array('coverage', (array) \xdebug_info('mode'), true),
+        'Xdebug in coverage mode is not loaded.',
+    );
+});

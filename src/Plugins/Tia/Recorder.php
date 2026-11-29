@@ -46,6 +46,8 @@ final class Recorder
 
     private ?SourceScope $sourceScope = null;
 
+    private bool $coverageFilterApplied = false;
+
     public function activate(): void
     {
         $this->active = true;
@@ -81,6 +83,17 @@ final class Recorder
         }
 
         return $this->driverAvailable;
+    }
+
+    public function restrictCoverageToSourceScope(): void
+    {
+        if ($this->coverageFilterApplied || ! $this->captureCoverage || ! $this->driverAvailable() || $this->driver !== 'xdebug') {
+            return;
+        }
+
+        \xdebug_set_filter(\XDEBUG_FILTER_CODE_COVERAGE, \XDEBUG_PATH_INCLUDE, $this->sourceScope()->coverageIncludePaths());
+
+        $this->coverageFilterApplied = true;
     }
 
     public function beginTest(string $className, string $methodName, string $fallbackFile): void
@@ -123,6 +136,8 @@ final class Recorder
 
             return;
         }
+
+        $this->restrictCoverageToSourceScope();
 
         \xdebug_start_code_coverage();
     }
@@ -419,6 +434,11 @@ final class Recorder
     public function reset(): void
     {
         ReadCapture::stop();
+
+        if ($this->coverageFilterApplied) {
+            \xdebug_set_filter(\XDEBUG_FILTER_CODE_COVERAGE, \XDEBUG_FILTER_NONE, []);
+            $this->coverageFilterApplied = false;
+        }
 
         $this->currentTestFile = null;
         $this->perTestFiles = [];

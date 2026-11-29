@@ -112,6 +112,17 @@ final class SourceScope
         return array_values(array_unique($out));
     }
 
+    /**
+     * @return list<string>
+     */
+    public function coverageIncludePaths(): array
+    {
+        return array_map(
+            static fn (string $directory): string => $directory.DIRECTORY_SEPARATOR,
+            $this->includes,
+        );
+    }
+
     public function contains(string $absoluteFile): bool
     {
         if (isset($this->containsCache[$absoluteFile])) {
