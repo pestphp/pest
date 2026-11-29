@@ -442,11 +442,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
             return null;
         }
 
-        $projectRoot = TestSuite::getInstance()->rootPath;
-        $real = @realpath($filename);
-        $rel = $real !== false
-            ? str_replace(DIRECTORY_SEPARATOR, '/', substr($real, strlen(rtrim($projectRoot, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR)))
-            : null;
+        $rel = $this->projectRelativeTestFile($filename);
 
         if ($rel !== null && isset($this->affectedFiles[$rel])) {
             $this->affectedCount++;
@@ -488,6 +484,27 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
         }
 
         return $result;
+    }
+
+    private function projectRelativeTestFile(string $filename): ?string
+    {
+        $projectRoot = TestSuite::getInstance()->rootPath;
+        $real = @realpath($filename);
+
+        return $real !== false
+            ? str_replace(DIRECTORY_SEPARATOR, '/', substr($real, strlen(rtrim($projectRoot, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR)))
+            : null;
+    }
+
+    private function refreshesEdgesOf(string $testFile): bool
+    {
+        $rel = $this->projectRelativeTestFile($testFile);
+
+        if ($rel === null || isset($this->affectedFiles[$rel])) {
+            return true;
+        }
+
+        return ! $this->replayGraph instanceof Graph || ! $this->replayGraph->knowsTest($rel);
     }
 
     public function getAssertionCount(string $testId): int
@@ -1247,6 +1264,8 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
      */
     private function activateWorkerRecorderForReplay(array $arguments): array
     {
+        $this->recorder->recordOnly($this->refreshesEdgesOf(...));
+
         if ($this->piggybackCoverage) {
             $this->recorder->activateLinkTracking();
             $this->recordingActive = true;
@@ -1378,7 +1397,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
         $this->reportAffectedSummary($changed, $affectedFromChanges, $rerunFromCache, $affected, $outsideProject);
 
         $affectedSet = array_fill_keys($affected, true);
-        $canRefreshReplayEdges = $affected !== [] && $coverageAvailable;
+        $canRefreshReplayEdges = $coverageAvailable;
 
         $this->replayRan = true;
         $this->replayGraph = $graph;
@@ -1398,6 +1417,8 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
 
         if (! Parallel::isEnabled()) {
             if ($canRefreshReplayEdges) {
+                $this->recorder->recordOnly($this->refreshesEdgesOf(...));
+
                 if ($this->piggybackCoverage) {
                     $this->recorder->activateLinkTracking();
                 } else {
