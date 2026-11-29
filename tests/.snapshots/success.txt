@@ -1915,6 +1915,9 @@
   ✓ it orders the files only when the run has no execution order of its own with dataset "size"
   ✓ it orders the files only when the run has no execution order of its own with dataset "defects"
   ✓ it orders the files only when the run has no execution order of its own with dataset "explicit default"
+  ✓ it sees an execution order that the configuration file declares with dataset "no attribute"
+  ✓ it sees an execution order that the configuration file declares with dataset "explicit default"
+  ✓ it sees an execution order that the configuration file declares with dataset "other attributes"
 
    PASS  Tests\Unit\Plugins\Retry
   ✓ it orders by defects and stop on defects if when --retry is used
@@ -2008,6 +2011,7 @@
   ✓ units → it writes bundled units, and reads back both shapes
   ✓ units → it gives the time of each test class to the parallel runner, splits a bundled unit between its classes, and adds the shares of a class in several units
   ✓ units → it gives no timings to the parallel runner when the shards file is missing or corrupt
+  ✓ units → it keeps the suite order when the shards file names a numeric test class
 
    PASS  Tests\Unit\Plugins\Tia\ByteSafeJson
   ✓ it round-trips keys and values that are not valid UTF-8
@@ -2922,4 +2926,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 45 skipped, 2171 passed (4753 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 45 skipped, 2175 passed (4757 assertions)
