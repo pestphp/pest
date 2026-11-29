@@ -222,6 +222,8 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
 
     private bool $resultsOnlyWrites = false;
 
+    private bool $scoped = false;
+
     private bool $flushesWorkerResults = false;
 
     private bool $unreadableGraphReported = false;
@@ -532,19 +534,29 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
 
         $hasExplicitPath = $this->hasExplicitPathArgument($arguments);
         $partial = ! $isWorker && ($hasExplicitPath || $this->hasPartialSelection($arguments));
-        $disabled = $disabled || $partial || $this->hasListingOption($arguments);
-
+        $freshRequested = $this->hasArgument(self::FRESH_OPTION, $arguments);
+        $refetchRequested = $this->hasArgument(self::REFETCH_OPTION, $arguments);
         $mutating = self::isMutationRun($this->originalArguments);
+        $this->scoped = $partial
+            && ! $freshRequested
+            && ! $refetchRequested
+            && ! $mutating
+            && ! $this->coverageReportActive();
+        $disabled = $disabled || ($partial && ! $this->scoped) || $this->hasListingOption($arguments);
+
+        if ($partial) {
+            $this->resultsOnlyWrites = true;
+        }
 
         if (getenv(self::ENV_MUTATION_TESTING) !== false) {
             $this->writesSuppressed = true;
         }
         $enabled = ! $disabled && ($cliEnabled || $alwaysEnabled);
-        $this->filteredMode = ($this->hasArgument(self::FILTERED_OPTION, $arguments) || self::envFlagEnabled(self::ENV_FILTERED) || $watchPatterns->isFiltered())
-            && ! $hasExplicitPath
+        $filteredRequested = $this->hasArgument(self::FILTERED_OPTION, $arguments) || self::envFlagEnabled(self::ENV_FILTERED) || $watchPatterns->isFiltered();
+        $this->filteredMode = $filteredRequested
+            && ! $partial
             && ! $this->coverageReportActive();
-        $freshRequested = $this->hasArgument(self::FRESH_OPTION, $arguments);
-        $this->forceRefetch = $this->hasArgument(self::REFETCH_OPTION, $arguments);
+        $this->forceRefetch = $refetchRequested;
 
         $arguments = $this->popArgument(self::OPTION, $arguments);
         $arguments = $this->popArgument(self::NO_OPTION, $arguments);
@@ -558,9 +570,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
             $this->requestWorkerResults();
 
             if ($partial) {
-                $this->resultsOnlyWrites = true;
-
-                if ($cliEnabled || $freshRequested || $this->forceRefetch || $this->filteredMode) {
+                if ($cliEnabled || $freshRequested || $this->forceRefetch || $filteredRequested) {
                     $this->output->writeln('');
                     $this->renderChild('TIA does not apply to partial runs — running the selected tests directly.');
                 }
@@ -984,6 +994,13 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
             $this->state->write(self::KEY_COVERAGE_MARKER, '');
         }
 
+        if (! $graph instanceof Graph && $this->scoped) {
+            $this->requestWorkerResults();
+            $this->emitScopedRecordSkipped();
+
+            return $arguments;
+        }
+
         if (! $graph instanceof Graph && $this->piggybackCoverage) {
             $this->emitCoverageScopedRecordSkipped();
 
@@ -1320,6 +1337,13 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
 
             $this->requestWorkerResults();
 
+            if ($this->scoped) {
+                $this->renderChild('Running the selected tests directly — the dependency graph only reaches files under the project root.');
+                $this->renderChild('Run a plain --tia run to record a fresh dependency graph.');
+
+                return $arguments;
+            }
+
             $this->renderChild('Running the full suite — the dependency graph only reaches files under the project root.');
 
             if ($this->piggybackCoverage) {
@@ -1377,7 +1401,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
         $this->reportAffectedSummary($changed, $affectedFromChanges, $rerunFromCache, $affected, $outsideProject);
 
         $affectedSet = array_fill_keys($affected, true);
-        $canRefreshReplayEdges = $affected !== [] && $coverageAvailable;
+        $canRefreshReplayEdges = $affected !== [] && $coverageAvailable && ! $this->scoped;
 
         $this->replayRan = true;
         $this->replayGraph = $graph;
@@ -1566,6 +1590,13 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
 
         $this->requestWorkerResults();
 
+        if ($this->scoped) {
+            $this->renderChild('Running the selected tests directly — the project may load that code, and a partial run cannot refresh the dependency graph.');
+            $this->renderChild('Run a plain --tia run to record a fresh dependency graph.');
+
+            return $arguments;
+        }
+
         if ($this->piggybackCoverage) {
             $this->renderChild('Running the full suite — the project may load that code, and a coverage run cannot refresh the dependency graph.');
             $this->renderChild('Run --tia without --coverage to record a fresh dependency graph.');
@@ -1705,7 +1736,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
 
     private function canRebuildGraph(): bool
     {
-        return ! $this->piggybackCoverage && $this->recorder->driverAvailable();
+        return ! $this->scoped && ! $this->piggybackCoverage && $this->recorder->driverAvailable();
     }
 
     private function renderFreshGraph(): void
@@ -1744,6 +1775,14 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
 
         $this->renderChild('Running in TIA mode, however TIA is skipped as an active coverage report narrows the edges it could record.');
         $this->renderChild('Record the baseline with a plain --tia run first; coverage runs then reuse it.');
+    }
+
+    private function emitScopedRecordSkipped(): void
+    {
+        $this->output->writeln('');
+
+        $this->renderChild('Running the selected tests directly, as a partial run cannot record the dependency graph of the whole suite.');
+        $this->renderChild('Record the baseline with a plain --tia run first; partial runs then replay it.');
     }
 
     private function emitMutationScopedRecordSkipped(): void
