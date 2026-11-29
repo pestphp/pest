@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Pest\Plugins\Parallel\Support;
 
+use Pest\Contracts\HasPrintableTestCaseName;
 use PHPUnit\Runner\TestSuiteSorter;
 use ReflectionClass;
 
@@ -83,7 +84,7 @@ final readonly class SlowestFirst
                 continue;
             }
 
-            if (property_exists($candidate, '__filename') && is_string($candidate::$__filename)) {
+            if (is_a($candidate, HasPrintableTestCaseName::class, true) && property_exists($candidate, '__filename') && is_string($candidate::$__filename)) {
                 return $candidate::$__filename;
             }
 

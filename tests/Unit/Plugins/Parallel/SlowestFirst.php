@@ -5,7 +5,13 @@ declare(strict_types=1);
 use Pest\Plugins\Parallel\Support\SlowestFirst;
 use Pest\Plugins\Shard;
 use Pest\TestSuite;
+use PHPUnit\Framework\TestCase;
 use PHPUnit\Runner\TestSuiteSorter;
+
+abstract class SlowestFirstPhpUnitTestWithPrivateFilename extends TestCase
+{
+    private static string $__filename = '/not/the/file/of/this/class.php';
+}
 
 function slowestFirstSourceFile(string $relative): string
 {
@@ -75,6 +81,21 @@ it('finds the file of a pest test class without its P prefix', function (): void
 
     $order = SlowestFirst::fromClassTimings([
         $class => 9.0,
+        Shard::class => 1.0,
+    ])->order([
+        [slowestFirstSourceFile('Plugins/Shard.php')],
+        [(string) realpath(__FILE__)],
+    ]);
+
+    expect($order)->toBe([
+        [(string) realpath(__FILE__)],
+        [slowestFirstSourceFile('Plugins/Shard.php')],
+    ]);
+});
+
+it('finds the file of a phpunit test class that declares its own private $__filename', function (): void {
+    $order = SlowestFirst::fromClassTimings([
+        SlowestFirstPhpUnitTestWithPrivateFilename::class => 9.0,
         Shard::class => 1.0,
     ])->order([
         [slowestFirstSourceFile('Plugins/Shard.php')],
