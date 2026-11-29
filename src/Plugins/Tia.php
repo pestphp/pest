@@ -500,11 +500,15 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
     {
         $rel = $this->projectRelativeTestFile($testFile);
 
-        if ($rel === null || isset($this->affectedFiles[$rel])) {
+        if ($rel === null || ! $this->replayGraph instanceof Graph) {
             return true;
         }
 
-        return ! $this->replayGraph instanceof Graph || ! $this->replayGraph->knowsTest($rel);
+        if (! $this->replayGraph->knowsTest($rel)) {
+            return ! $this->piggybackCoverage;
+        }
+
+        return isset($this->affectedFiles[$rel]);
     }
 
     public function getAssertionCount(string $testId): int
@@ -655,7 +659,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
 
         $projectRoot = TestSuite::getInstance()->rootPath;
         $perTest = $this->piggybackCoverage
-            ? $this->mergePerTestFiles($this->coverageCollector->perTestFiles(), $recorder->perTestFiles())
+            ? $this->mergePerTestFiles(array_filter($this->coverageCollector->perTestFiles(), $this->refreshesEdgesOf(...), ARRAY_FILTER_USE_KEY), $recorder->perTestFiles())
             : $recorder->perTestFiles();
 
         if ($perTest === []) {
@@ -1276,10 +1280,12 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
         $recorder = $this->recorder;
 
         if (! $recorder->driverAvailable()) {
-            $this->state->write(
-                self::KEY_WORKER_NO_DRIVER_PREFIX.$this->workerToken().'.json',
-                '{}',
-            );
+            if ($this->affectedFiles !== []) {
+                $this->state->write(
+                    self::KEY_WORKER_NO_DRIVER_PREFIX.$this->workerToken().'.json',
+                    '{}',
+                );
+            }
 
             return $arguments;
         }
@@ -2196,7 +2202,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
             );
         }
 
-        $graph->markKnownTestFiles(array_keys($touchedFiles));
+        $graph->markKnownTestFiles(array_values(array_filter(array_keys($touchedFiles), $this->refreshesEdgesOf(...))));
         $graph->pruneStaleResults($this->branch, array_keys($touchedFiles), array_keys($results));
         $this->reclaim($graph);
 
@@ -2297,7 +2303,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
         }
 
         if ($markKnownTestFiles) {
-            $graph->markKnownTestFiles(array_keys($touchedFiles));
+            $graph->markKnownTestFiles(array_values(array_filter(array_keys($touchedFiles), $this->refreshesEdgesOf(...))));
         }
 
         if ($complete) {
