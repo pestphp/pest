@@ -85,3 +85,28 @@ test('a slow git stops a --tia run with the timeout', function (): void {
         ->and($result->output)->toContain('Git did not answer within 5 seconds: git symbolic-ref')
         ->and($result->output)->not->toContain('default branch');
 })->skipOnWindows();
+
+test('a slow git check-ignore keeps composer.lock in the fingerprint', function (): void {
+    $project = Project::make('master');
+    $project->seed('master');
+
+    $path = fakeGitPath($project, '"check-ignore -q") exec sleep 6 ;;');
+    $result = $project->pestWithEnvironment($project->path(), ['PATH' => $path], '--tia');
+    $delta = $project->delta();
+
+    expect($result->exitCode)->toBe(0, $result->describe())
+        ->and($result->output)->not->toContain('Git did not answer')
+        ->and($result->replayed())->toBe(Project::TOTAL_TESTS, $result->describe())
+        ->and($delta->structureMoved())->toBeFalse($delta->summary());
+})->skipOnWindows();
+
+test('a slow git stops a --tia run with the command that timed out first', function (): void {
+    $project = Project::make('master');
+    $project->seed('master');
+
+    $path = fakeGitPath($project, '"symbolic-ref "*|"rev-parse --git-dir") exec sleep 6 ;;');
+    $result = $project->pestWithEnvironment($project->path(), ['PATH' => $path], '--tia');
+
+    expect($result->exitCode)->toBe(1, $result->describe())
+        ->and($result->output)->toContain('Git did not answer within 5 seconds: git symbolic-ref');
+})->skipOnWindows();
