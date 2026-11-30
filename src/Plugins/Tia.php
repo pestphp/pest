@@ -853,7 +853,8 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
     {
         $stored = $graph->fingerprint();
 
-        $this->nodeLockfileDrift = Fingerprint::onlyNodeLockfileDrifted($stored, $current);
+        $this->nodeLockfileDrift = Fingerprint::onlyNodeLockfileDrifted($stored, $current)
+            && $this->watchPatterns->knowsNodeDependentTests();
 
         if (! $this->nodeLockfileDrift && ! Fingerprint::structuralMatches($stored, $current)) {
             $drift = Fingerprint::structuralDrift($stored, $current);

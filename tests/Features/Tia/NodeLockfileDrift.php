@@ -114,3 +114,21 @@ test('--fresh still rebuilds the graph after a Node lockfile change', function (
         ->and($result->replayed())->toBe(0, $result->describe())
         ->and($result->tally())->toContain(Project::TOTAL_TESTS.' passed');
 })->skipOnWindows();
+
+test('a Node lockfile change rebuilds the graph when the default watch patterns are off', function (): void {
+    $project = Project::make('master');
+    $project->write('tests/Pest.php', file_get_contents($project->path('tests/Pest.php')).
+        "\npest()->tia()->withoutDefaultWatchPatterns();\n");
+    $project->git()->commit('disable default watch patterns');
+    tiaSeedWithNodeLockfile($project);
+
+    $project->write('yarn.lock', "vite@^7.0.0:\n  version \"7.0.1\"\n");
+    $project->git()->commit('bump vite');
+
+    $result = $project->pest('--tia');
+
+    expect($result->exitCode)->toBe(0, $result->describe())
+        ->and($result->output)->toContain('fresh graph (Node lockfile changed)')
+        ->and($result->replayed())->toBe(0, $result->describe())
+        ->and($result->tally())->toContain(Project::TOTAL_TESTS.' passed');
+})->skipOnWindows();

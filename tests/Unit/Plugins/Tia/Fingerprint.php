@@ -206,3 +206,11 @@ it('tells a Node lockfile only drift apart from any other structural drift', fun
         ->and(Fingerprint::onlyNodeLockfileDrifted($stored, $withComposer))->toBeFalse()
         ->and(Fingerprint::onlyNodeLockfileDrifted($stored, $withSchema))->toBeFalse();
 });
+
+it('does not treat a fingerprint without a Node lockfile key as Node-only drift', function (): void {
+    $legacy = ['structural' => ['schema' => 1, 'composer_lock' => 'a'], 'environmental' => []];
+    $current = ['structural' => ['schema' => 1, 'composer_lock' => 'a', 'package_lock' => 'b'], 'environmental' => []];
+
+    expect(Fingerprint::onlyNodeLockfileDrifted($legacy, $current))->toBeFalse()
+        ->and(Fingerprint::onlyNodeLockfileDrifted($current, $legacy))->toBeFalse();
+});

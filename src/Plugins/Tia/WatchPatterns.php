@@ -52,6 +52,11 @@ final class WatchPatterns
     /**
      * @var list<string>
      */
+    private array $nodeDependentKeys = [];
+
+    /**
+     * @var list<string>
+     */
     private array $excludedReadPatterns = [];
 
     private bool $readCaptureEnabled = true;
@@ -92,6 +97,7 @@ final class WatchPatterns
                 ));
 
                 if ($default instanceof WatchDefaults\Browser) {
+                    $this->nodeDependentKeys[] = $key;
                     $this->nodeDependentTargets = array_values(array_unique([...$this->nodeDependentTargets, ...$dirs]));
                 }
             }
@@ -223,6 +229,18 @@ final class WatchPatterns
         return $this->defaultsEnabled ? $this->nodeDependentTargets : [];
     }
 
+    public function knowsNodeDependentTests(): bool
+    {
+        if (! $this->defaultsEnabled) {
+            return false;
+        }
+
+        return ! array_any(
+            $this->nodeDependentKeys,
+            fn (string $key): bool => ! $this->usesDefaultsFor(str_replace('**', 'tia-probe.js', $this->parse($key)['include'])),
+        );
+    }
+
     /**
      * @param  array<int, string>  $directories  Project-relative dirs/files.
      * @param  array<int, string>  $allTestFiles  Project-relative test files from graph.
@@ -338,6 +356,7 @@ final class WatchPatterns
         $this->excludedDefaultPatterns = [];
         $this->defaultsEnabled = true;
         $this->nodeDependentTargets = [];
+        $this->nodeDependentKeys = [];
         $this->excludedReadPatterns = [];
         $this->readCaptureEnabled = true;
         $this->parsed = [];

@@ -105,7 +105,11 @@ final readonly class Fingerprint
         $storedStructural = self::structuralOnly($stored);
         $currentStructural = self::structuralOnly($current);
 
-        if (($storedStructural['package_lock'] ?? null) === ($currentStructural['package_lock'] ?? null)) {
+        if (! array_key_exists('package_lock', $storedStructural) || ! array_key_exists('package_lock', $currentStructural)) {
+            return false;
+        }
+
+        if ($storedStructural['package_lock'] === $currentStructural['package_lock']) {
             return false;
         }
 

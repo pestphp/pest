@@ -519,6 +519,21 @@ describe('affectedByNodeDependencies()', function (): void {
         expect($affected)->toBe(['tests/Browser/PageTest.php', 'tests/Feature/DashboardTest.php']);
     });
 
+    it('knows which tests run the bundle only while the Browser defaults apply', function (?array $excluded, bool $knows): void {
+        $this->watchPatterns->useDefaults($this->projectRoot);
+
+        if ($excluded !== []) {
+            $this->watchPatterns->excludeDefaults($excluded);
+        }
+
+        expect($this->watchPatterns->knowsNodeDependentTests())->toBe($knows);
+    })->with([
+        'defaults on' => [[], true],
+        'defaults off' => [null, false],
+        'a Browser glob excluded' => [['resources/js/**'], false],
+        'an unrelated glob excluded' => [['.env.testing'], true],
+    ]);
+
     it('selects only Inertia tests when default watch patterns are disabled', function (): void {
         $this->watchPatterns->useDefaults($this->projectRoot);
         $this->watchPatterns->excludeDefaults();
