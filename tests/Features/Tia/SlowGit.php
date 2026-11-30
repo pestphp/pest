@@ -28,6 +28,12 @@ function fakeGitPath(Project $project, string $case): string
         SH);
     chmod($directory.'/git', 0755);
 
+    if (! is_dir($project->path('.git/info'))) {
+        mkdir($project->path('.git/info'));
+    }
+
+    file_put_contents($project->path('.git/info/exclude'), "/.fake-git/\n", FILE_APPEND);
+
     return $directory.PATH_SEPARATOR.getenv('PATH');
 }
 
@@ -90,7 +96,7 @@ test('a slow git check-ignore keeps composer.lock in the fingerprint', function 
     $project = Project::make('master');
     $project->seed('master');
 
-    $path = fakeGitPath($project, '"check-ignore -q") exec sleep 6 ;;');
+    $path = fakeGitPath($project, '"check-ignore -z") exec sleep 6 ;;');
     $result = $project->pestWithEnvironment($project->path(), ['PATH' => $path], '--tia');
     $delta = $project->delta();
 

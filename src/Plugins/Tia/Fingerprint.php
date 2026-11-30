@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Pest\Plugins\Tia;
 
+use Pest\Exceptions\GitTimedOut;
 use Pest\Plugins\Tia\Contracts\Lockfile;
 use Pest\Support\Git;
 use Symfony\Component\Process\Exception\ExceptionInterface as ProcessException;
-use Symfony\Component\Process\Process;
 
 /**
  * @internal
@@ -24,12 +24,13 @@ final readonly class Fingerprint
     ];
 
     /**
+     * @param  array<int, string>  $arguments
      * @return array{
      *     structural: array<string, int|string|null>,
      *     environmental: array<string, int|string|null>,
      * }
      */
-    public static function compute(string $projectRoot, ?ConfigurationFile $configuration = null): array
+    public static function compute(string $projectRoot, ?ConfigurationFile $configuration = null, array $arguments = []): array
     {
         $configuration ??= ConfigurationFile::projectDefault();
 
@@ -47,6 +48,18 @@ final readonly class Fingerprint
 
         if ($prefix !== '') {
             $structural['project_prefix'] = $prefix;
+        }
+
+        $externalRoots = ExternalSources::rootsFor($projectRoot, $arguments);
+
+        if ($externalRoots !== []) {
+            $structural['external_roots'] = hash('xxh128', serialize($externalRoots));
+        }
+
+        $includePaths = ExternalSources::includePaths($projectRoot, $arguments);
+
+        if ($includePaths !== []) {
+            $structural['include_path'] = hash('xxh128', serialize($includePaths));
         }
 
         return [
@@ -302,16 +315,13 @@ final readonly class Fingerprint
             return $cache[$key] = true;
         }
 
-        $process = new Process(['git', 'check-ignore', '-q', '--', $relativePath], $projectRoot);
-        $process->setTimeout(5.0);
-
         try {
-            $process->run();
-        } catch (ProcessException) {
+            $result = new Git($projectRoot)->checkIgnore([$relativePath]);
+        } catch (ProcessException|GitTimedOut) {
             return $cache[$key] = true;
         }
 
-        return $cache[$key] = $process->getExitCode() !== 0;
+        return $cache[$key] = $result['exitCode'] !== 0;
     }
 
     private static function projectPrefix(string $projectRoot): string

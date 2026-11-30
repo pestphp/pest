@@ -6,8 +6,10 @@ namespace Tests\Fixtures\Tia;
 
 use FilesystemIterator;
 use Pest\Plugins\Tia;
+use Pest\Plugins\Tia\ByteSafeJson;
 use Pest\Plugins\Tia\ChangedFiles;
 use Pest\Plugins\Tia\ConfigurationFile;
+use Pest\Plugins\Tia\ExternalSources;
 use Pest\Plugins\Tia\FileState;
 use Pest\Plugins\Tia\Fingerprint;
 use Pest\Plugins\Tia\Graph;
@@ -160,14 +162,28 @@ final class Project
         return $this->pestWithEnvironment($directory, [], ...$arguments);
     }
 
+    public function pestFrom(string $directory, string $workingDirectory, string ...$arguments): PestResult
+    {
+        return $this->run($directory, $workingDirectory, [], array_values($arguments));
+    }
+
     /**
      * @param  array<string, string|false>  $environment
      */
     public function pestWithEnvironment(string $directory, array $environment, string ...$arguments): PestResult
     {
+        return $this->run($directory, $directory, $environment, array_values($arguments));
+    }
+
+    /**
+     * @param  array<string, string|false>  $environment
+     * @param  array<int, string>  $arguments
+     */
+    private function run(string $directory, string $workingDirectory, array $environment, array $arguments): PestResult
+    {
         $process = new Process(
             [PHP_BINARY, $directory.'/vendor/pestphp/pest/bin/pest', ...$arguments],
-            $directory,
+            $workingDirectory,
             [
                 ...GitRepo::ENV,
                 'COLLISION_PRINTER' => 'DefaultPrinter',
@@ -184,6 +200,7 @@ final class Project
                 'GITHUB_REF_NAME' => false,
                 'GITLAB_CI' => false,
                 'CIRCLECI' => false,
+                'COMPOSER' => false,
                 ...$environment,
             ],
         );
@@ -192,7 +209,7 @@ final class Project
         $process->run();
 
         return new PestResult(
-            array_values($arguments),
+            $arguments,
             $process->getOutput().$process->getErrorOutput(),
             (int) $process->getExitCode(),
         );
@@ -203,24 +220,50 @@ final class Project
      */
     public function seed(string $branch, bool $sentinel = true, array $failing = [], ?string $configuration = null): void
     {
-        $this->seedFor($this->path, $branch, $sentinel, $failing, $configuration);
+        $this->seedFor($this->path, $branch, $sentinel, $failing, $configuration === null ? [] : ['--configuration', $configuration]);
     }
 
     /**
      * @param  array<int, string>  $failing
+     * @param  array<int, string>  $arguments
      */
-    public function seedFor(string $root, string $branch, bool $sentinel = true, array $failing = [], ?string $configuration = null): void
+    public function seedFor(string $root, string $branch, bool $sentinel = true, array $failing = [], array $arguments = []): void
     {
         $this->graphRoot = $root;
+
+        ExternalSources::flush();
+
+        $previous = getcwd();
+
+        if ($previous !== false) {
+            chdir($root);
+        }
+
+        try {
+            $this->seedGraphFor($root, $branch, $sentinel, $failing, $arguments);
+        } finally {
+            if ($previous !== false) {
+                chdir($previous);
+            }
+        }
+    }
+
+    /**
+     * @param  array<int, string>  $failing
+     * @param  array<int, string>  $arguments
+     */
+    private function seedGraphFor(string $root, string $branch, bool $sentinel, array $failing, array $arguments): void
+    {
+        putenv('COMPOSER');
 
         $changedFiles = new ChangedFiles($root);
         $sha = new GitRepo($root)->sha();
 
         $graph = new Graph($root);
-        $graph->setFingerprint(Fingerprint::compute($root, $configuration === null ? null : ConfigurationFile::at($root.DIRECTORY_SEPARATOR.$configuration)));
+        $graph->setFingerprint(Fingerprint::compute($root, ConfigurationFile::fromArguments($arguments), $arguments));
         $graph->setRecordedAtSha($branch, $sha);
 
-        $graph->setLastRunTree($branch, $changedFiles->snapshotTree($changedFiles->since($sha) ?? []));
+        $graph->setLastRunTree($branch, $changedFiles->baselineTree($sha, ExternalSources::ignoredInputs($root, $arguments)));
 
         $graph->markKnownTestFiles(array_keys(self::EDGES));
 
@@ -248,13 +291,7 @@ final class Project
             }
         }
 
-        $json = $graph->encode();
-
-        if ($json === null) {
-            throw new RuntimeException('Unable to encode the seeded graph.');
-        }
-
-        if (! $this->state()->write(Tia::KEY_GRAPH, $json)) {
+        if (! $this->state()->write(Tia::KEY_GRAPH, $graph->encode())) {
             throw new RuntimeException('Unable to persist the seeded graph.');
         }
 
@@ -365,7 +402,7 @@ final class Project
             throw new RuntimeException('There is no graph to mutate.');
         }
 
-        $this->state()->write(Tia::KEY_GRAPH, (string) json_encode($callback($graph), JSON_UNESCAPED_SLASHES));
+        $this->state()->write(Tia::KEY_GRAPH, ByteSafeJson::encode($callback($graph)));
 
         $this->snapshot();
     }
@@ -381,7 +418,7 @@ final class Project
             return null;
         }
 
-        $graph = json_decode($json, true);
+        $graph = ByteSafeJson::decode($json);
 
         return is_array($graph) ? $graph : null;
     }
@@ -423,29 +460,12 @@ final class Project
 
     public function scaffoldVendor(string $directory): void
     {
-        $pestRoot = dirname(__DIR__, 3);
-        $pest = $directory.'/vendor/pestphp/pest';
+        $this->scaffoldPest($directory.'/vendor/pestphp/pest', $directory.'/vendor', '/pestphp/pest/src');
+    }
 
-        foreach (['src', 'overrides', 'resources', 'stubs'] as $tree) {
-            self::mirror($pestRoot.'/'.$tree, $pest.'/'.$tree);
-        }
-
-        foreach (['pest', 'worker.php'] as $binary) {
-            self::mirror($pestRoot.'/bin/'.$binary, $pest.'/bin/'.$binary);
-        }
-
-        self::mirror($pestRoot.'/composer.json', $pest.'/composer.json');
-
-        file_put_contents($directory.'/vendor/autoload.php', sprintf(
-            "<?php\n\n\$loader = require %s;\n\$loader->addPsr4('Pest\\\\', __DIR__.'/pestphp/pest/src', true);\n\nreturn \$loader;\n",
-            var_export($pestRoot.'/vendor/autoload.php', true),
-        ));
-
-        if (! is_dir($directory.'/vendor/bin') && ! @mkdir($directory.'/vendor/bin', 0755, true)) {
-            throw new RuntimeException(sprintf('Unable to create [%s].', $directory.'/vendor/bin'));
-        }
-
-        self::mirror($pestRoot.'/vendor/pest-plugins.json', $directory.'/vendor/pest-plugins.json');
+    public function scaffoldCheckout(string $directory): void
+    {
+        $this->scaffoldPest($directory, $directory.'/vendor', '/../src');
     }
 
     public function destroy(): void
@@ -510,6 +530,33 @@ final class Project
         @mkdir($project->home(), 0755, true);
 
         return $project;
+    }
+
+    private function scaffoldPest(string $pest, string $vendor, string $sourceFromVendor): void
+    {
+        $pestRoot = dirname(__DIR__, 3);
+
+        foreach (['src', 'overrides', 'resources', 'stubs'] as $tree) {
+            self::mirror($pestRoot.'/'.$tree, $pest.'/'.$tree);
+        }
+
+        foreach (['pest', 'worker.php'] as $binary) {
+            self::mirror($pestRoot.'/bin/'.$binary, $pest.'/bin/'.$binary);
+        }
+
+        self::mirror($pestRoot.'/composer.json', $pest.'/composer.json');
+
+        if (! is_dir($vendor.'/bin') && ! @mkdir($vendor.'/bin', 0755, true)) {
+            throw new RuntimeException(sprintf('Unable to create [%s].', $vendor.'/bin'));
+        }
+
+        file_put_contents($vendor.'/autoload.php', sprintf(
+            "<?php\n\n\$loader = require %s;\n\$loader->addPsr4('Pest\\\\', __DIR__.%s, true);\n\nreturn \$loader;\n",
+            var_export($pestRoot.'/vendor/autoload.php', true),
+            var_export($sourceFromVendor, true),
+        ));
+
+        self::mirror($pestRoot.'/vendor/pest-plugins.json', $vendor.'/pest-plugins.json');
     }
 
     private static function mirror(string $from, string $to): void
