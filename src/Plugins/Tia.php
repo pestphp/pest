@@ -1196,7 +1196,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
             return $arguments;
         }
 
-        $recorder->activate();
+        $recorder->activate($this->configuration);
         $this->recordingActive = true;
 
         return $arguments;
@@ -1264,7 +1264,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
             return $arguments;
         }
 
-        $recorder->activate();
+        $recorder->activate($this->configuration);
         $this->recordingActive = true;
 
         return $arguments;
@@ -1400,7 +1400,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
                 if ($this->piggybackCoverage) {
                     $this->recorder->activateLinkTracking();
                 } else {
-                    $this->recorder->activate();
+                    $this->recorder->activate($this->configuration);
                 }
 
                 $this->recordingActive = true;
@@ -1688,7 +1688,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
             return $arguments;
         }
 
-        $recorder->activate();
+        $recorder->activate($this->configuration);
         $this->recordingActive = true;
 
         if ($this->driftLabel !== null || $this->freshGraphReason !== null) {

@@ -4,9 +4,20 @@ declare(strict_types=1);
 
 namespace Pest\Plugins\Tia;
 
+use PHPUnit\Event\Dispatcher;
+use PHPUnit\Event\DispatchingEmitter;
+use PHPUnit\Event\Emitter;
+use PHPUnit\Event\Event;
 use PHPUnit\Event\Facade as EventFacade;
+use PHPUnit\Event\Telemetry\System;
+use PHPUnit\Event\Telemetry\SystemCpuTimeMeter;
+use PHPUnit\Event\Telemetry\SystemGarbageCollectorStatusProvider;
+use PHPUnit\Event\Telemetry\SystemMemoryMeter;
+use PHPUnit\Event\Telemetry\SystemStopWatch;
 use PHPUnit\TextUI\CliArguments\Builder;
 use PHPUnit\TextUI\CliArguments\XmlConfigurationFileFinder;
+use PHPUnit\TextUI\XmlConfiguration\DefaultConfiguration;
+use PHPUnit\TextUI\XmlConfiguration\Loader;
 use Throwable;
 
 /**
@@ -18,16 +29,18 @@ final readonly class ConfigurationFile
 
     private const array DEFAULT_NAMES = ['phpunit.xml', 'phpunit.dist.xml', 'phpunit.xml.dist'];
 
-    private const array VALUE_OPTIONS = ['--configuration', '--bootstrap', '--include-path'];
+    private const array VALUE_OPTIONS = ['--configuration', '--bootstrap', '--include-path', '--coverage-filter'];
 
     /**
      * @param  list<string>|null  $includePaths
+     * @param  list<string>  $coverageFilter
      */
     private function __construct(
         private ?string $path,
         private bool $suppressed,
         private ?string $bootstrap = null,
         private ?array $includePaths = null,
+        private array $coverageFilter = [],
     ) {}
 
     /**
@@ -45,19 +58,20 @@ final readonly class ConfigurationFile
         $includePaths = $configuration->hasIncludePath()
             ? array_map(self::resolved(...), explode(PATH_SEPARATOR, $configuration->includePath()))
             : null;
+        $coverageFilter = $configuration->hasCoverageFilter() ? $configuration->coverageFilter() : [];
 
         if (! $configuration->hasConfigurationFile() && ! $configuration->useDefaultConfiguration()) {
-            return new self(null, true, $bootstrap, $includePaths);
+            return new self(null, true, $bootstrap, $includePaths, $coverageFilter);
         }
 
         $file = new XmlConfigurationFileFinder()->find($configuration);
         $path = $file === false ? false : realpath($file);
 
         if ($path !== false && $generatedPath !== null && $path === realpath($generatedPath)) {
-            return new self(null, false, $bootstrap, $includePaths);
+            return new self(null, false, $bootstrap, $includePaths, $coverageFilter);
         }
 
-        return new self($path === false ? null : $path, false, $bootstrap, $includePaths);
+        return new self($path === false ? null : $path, false, $bootstrap, $includePaths, $coverageFilter);
     }
 
     public static function at(string $path): self
@@ -68,6 +82,23 @@ final readonly class ConfigurationFile
     public static function projectDefault(): self
     {
         return new self(null, false);
+    }
+
+    public function sourceScope(string $projectRoot): ?SourceScope
+    {
+        $path = $this->suppressed ? null : ($this->path ?? $this->defaultIn($projectRoot));
+
+        if ($path === null) {
+            return SourceScope::fromSource($projectRoot, DefaultConfiguration::create()->source(), $this->coverageFilter);
+        }
+
+        try {
+            $source = new Loader($this->silentEmitter())->load($path)->source();
+        } catch (Throwable) {
+            return null;
+        }
+
+        return SourceScope::fromSource($projectRoot, $source, $this->coverageFilter);
     }
 
     public function bootstrapFingerprint(string $projectRoot): ?string
@@ -172,6 +203,22 @@ final readonly class ConfigurationFile
         }
 
         return $argument;
+    }
+
+    private function silentEmitter(): Emitter
+    {
+        return new DispatchingEmitter(
+            new class implements Dispatcher
+            {
+                public function dispatch(Event $event): void {}
+            },
+            new System(
+                new SystemStopWatch,
+                new SystemMemoryMeter,
+                new SystemGarbageCollectorStatusProvider,
+                new SystemCpuTimeMeter,
+            ),
+        );
     }
 
     private function withForwardSlashes(string $path): string

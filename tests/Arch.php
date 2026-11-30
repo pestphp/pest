@@ -14,6 +14,7 @@ arch()->preset()->php()->ignoring([
     'xdebug_start_code_coverage',
     'xdebug_stop_code_coverage',
     'xdebug_get_code_coverage',
+    'xdebug_set_filter',
 ]);
 
 arch()->preset()->strict()->ignoring([

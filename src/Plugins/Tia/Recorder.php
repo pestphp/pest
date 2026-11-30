@@ -48,10 +48,14 @@ final class Recorder
 
     private bool $coverageFilterApplied = false;
 
-    public function activate(): void
+    public function activate(?ConfigurationFile $configuration = null): void
     {
         $this->active = true;
         $this->captureCoverage = true;
+
+        if ($configuration instanceof ConfigurationFile) {
+            $this->restrictCoverageToSourceScope($configuration);
+        }
     }
 
     public function activateLinkTracking(): void
@@ -83,17 +87,6 @@ final class Recorder
         }
 
         return $this->driverAvailable;
-    }
-
-    public function restrictCoverageToSourceScope(): void
-    {
-        if ($this->coverageFilterApplied || ! $this->captureCoverage || ! $this->driverAvailable() || $this->driver !== 'xdebug') {
-            return;
-        }
-
-        \xdebug_set_filter(\XDEBUG_FILTER_CODE_COVERAGE, \XDEBUG_PATH_INCLUDE, $this->sourceScope()->coverageIncludePaths());
-
-        $this->coverageFilterApplied = true;
     }
 
     public function beginTest(string $className, string $methodName, string $fallbackFile): void
@@ -136,8 +129,6 @@ final class Recorder
 
             return;
         }
-
-        $this->restrictCoverageToSourceScope();
 
         \xdebug_start_code_coverage();
     }
@@ -424,6 +415,30 @@ final class Recorder
         }
 
         return $out;
+    }
+
+    private function restrictCoverageToSourceScope(ConfigurationFile $configuration): void
+    {
+        if ($this->coverageFilterApplied || ! $this->driverAvailable() || $this->driver !== 'xdebug') {
+            return;
+        }
+
+        $projectRoot = TestSuite::getInstance()->rootPath;
+        $scope = $configuration->sourceScope($projectRoot);
+
+        if (! $scope instanceof SourceScope) {
+            return;
+        }
+
+        $excludedPaths = $scope->coverageExcludePaths($projectRoot);
+
+        if ($excludedPaths === []) {
+            return;
+        }
+
+        \xdebug_set_filter(\XDEBUG_FILTER_CODE_COVERAGE, \XDEBUG_PATH_EXCLUDE, $excludedPaths);
+
+        $this->coverageFilterApplied = true;
     }
 
     private function sourceScope(): SourceScope
