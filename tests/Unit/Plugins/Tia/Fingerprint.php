@@ -191,3 +191,18 @@ describe('compute()', function (): void {
         }
     });
 });
+
+it('tells a Node lockfile only drift apart from any other structural drift', function (): void {
+    $stored = ['structural' => ['schema' => 1, 'composer_lock' => 'a', 'package_lock' => 'a'], 'environmental' => []];
+
+    $nodeOnly = ['structural' => ['schema' => 1, 'composer_lock' => 'a', 'package_lock' => 'b'], 'environmental' => ['php_minor' => '8.5']];
+    $added = ['structural' => ['schema' => 1, 'composer_lock' => 'a', 'package_lock' => null], 'environmental' => []];
+    $withComposer = ['structural' => ['schema' => 1, 'composer_lock' => 'b', 'package_lock' => 'b'], 'environmental' => []];
+    $withSchema = ['structural' => ['schema' => 2, 'composer_lock' => 'a', 'package_lock' => 'b'], 'environmental' => []];
+
+    expect(Fingerprint::onlyNodeLockfileDrifted($stored, $nodeOnly))->toBeTrue()
+        ->and(Fingerprint::onlyNodeLockfileDrifted($stored, $added))->toBeTrue()
+        ->and(Fingerprint::onlyNodeLockfileDrifted($stored, $stored))->toBeFalse()
+        ->and(Fingerprint::onlyNodeLockfileDrifted($stored, $withComposer))->toBeFalse()
+        ->and(Fingerprint::onlyNodeLockfileDrifted($stored, $withSchema))->toBeFalse();
+});

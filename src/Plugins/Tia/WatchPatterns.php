@@ -47,6 +47,11 @@ final class WatchPatterns
     /**
      * @var list<string>
      */
+    private array $nodeDependentTargets = [];
+
+    /**
+     * @var list<string>
+     */
     private array $excludedReadPatterns = [];
 
     private bool $readCaptureEnabled = true;
@@ -85,6 +90,10 @@ final class WatchPatterns
                 $this->defaultPatterns[$key] = array_values(array_unique(
                     array_merge($this->defaultPatterns[$key] ?? [], $dirs),
                 ));
+
+                if ($default instanceof WatchDefaults\Browser) {
+                    $this->nodeDependentTargets = array_values(array_unique([...$this->nodeDependentTargets, ...$dirs]));
+                }
             }
         }
     }
@@ -207,6 +216,14 @@ final class WatchPatterns
     }
 
     /**
+     * @return list<string>
+     */
+    public function nodeDependentDirectories(): array
+    {
+        return $this->defaultsEnabled ? $this->nodeDependentTargets : [];
+    }
+
+    /**
      * @param  array<int, string>  $directories  Project-relative dirs/files.
      * @param  array<int, string>  $allTestFiles  Project-relative test files from graph.
      * @return array<int, string>
@@ -320,6 +337,7 @@ final class WatchPatterns
         $this->defaultPatterns = [];
         $this->excludedDefaultPatterns = [];
         $this->defaultsEnabled = true;
+        $this->nodeDependentTargets = [];
         $this->excludedReadPatterns = [];
         $this->readCaptureEnabled = true;
         $this->parsed = [];
