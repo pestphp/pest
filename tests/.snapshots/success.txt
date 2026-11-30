@@ -2012,6 +2012,7 @@
   ✓ units → it gives the time of each test class to the parallel runner, splits a bundled unit between its classes, and adds the shares of a class in several units
   ✓ units → it gives no timings to the parallel runner when the shards file is missing or corrupt
   ✓ units → it keeps the suite order when the shards file names a numeric test class
+  ✓ units → it gives no timings and raises no notice when the shards path is a directory
 
    PASS  Tests\Unit\Plugins\Tia\ByteSafeJson
   ✓ it round-trips keys and values that are not valid UTF-8
@@ -2926,4 +2927,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 45 skipped, 2175 passed (4757 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 45 skipped, 2176 passed (4759 assertions)
