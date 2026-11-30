@@ -1052,6 +1052,6 @@ describe('units', function (): void {
         }
 
         expect($timings)->toBeEmpty()
-            ->and($notices)->toBe([]);
+            ->and($notices)->toBeEmpty();
     });
 });
