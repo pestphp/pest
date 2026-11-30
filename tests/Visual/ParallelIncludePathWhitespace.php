@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use Symfony\Component\Process\Process;
 
 test('parallel accepts an include path of whitespace as serial phpunit does', function (): void {
