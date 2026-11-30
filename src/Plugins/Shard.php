@@ -616,6 +616,12 @@ final class Shard implements AddsOutput, HandlesArguments, Terminable
      */
     public function timingsByClass(): array
     {
+        $path = $this->shardsPath();
+
+        if (! is_file($path) || ! is_readable($path)) {
+            return [];
+        }
+
         try {
             $file = $this->readShardsFile();
         } catch (InvalidOption) {

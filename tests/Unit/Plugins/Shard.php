@@ -1028,4 +1028,30 @@ describe('units', function (): void {
             @unlink($path);
         }
     });
+
+    it('gives no timings and raises no notice when the shards path is a directory', function (): void {
+        $shard = new Shard(new BufferedOutput);
+
+        Shard::useTimingsFile('parallel-directory-fixture.json');
+
+        $path = new ReflectionClass($shard)->getMethod('shardsPath')->invoke($shard);
+        $notices = [];
+
+        mkdir($path);
+        set_error_handler(function (int $level, string $message) use (&$notices): bool {
+            $notices[] = $message;
+
+            return true;
+        });
+
+        try {
+            $timings = $shard->timingsByClass();
+        } finally {
+            restore_error_handler();
+            rmdir($path);
+        }
+
+        expect($timings)->toBeEmpty()
+            ->and($notices)->toBe([]);
+    });
 });
