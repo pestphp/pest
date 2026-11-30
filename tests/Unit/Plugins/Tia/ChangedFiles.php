@@ -6,6 +6,7 @@ use Pest\Plugins\Tia\ChangedFiles;
 use Pest\Plugins\Tia\ExternalSources;
 use Pest\Plugins\Tia\Fingerprint;
 use Pest\Support\Git;
+use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
 use Tests\Fixtures\Tia\GitRepo;
 use Tests\Fixtures\Tia\Project;
@@ -468,6 +469,51 @@ it('reads the baseline of many changed files and keeps their order', function ()
         ->toBe(['app/a.php', 'app/b.php', 'app/d.php', 'app/new.php']);
 })->skipOnWindows();
 
+/**
+ * @param  list<string>  $paths
+ * @return array{0: bool, 1: list<string|null>}
+ */
+function tiaShowEach(Git $git, string $sha, array $paths): array
+{
+    $contents = array_fill(0, count($paths), 'not received');
+    $succeeded = $git->showEach($sha, $paths, function (int $position, ?string $content) use (&$contents): void {
+        $contents[$position] = $content;
+    });
+
+    return [$succeeded, $contents];
+}
+
+function tiaWithFakeCatFile(string $mode, string $catFile, Closure $run): mixed
+{
+    $realGit = (string) new ExecutableFinder()->find('git');
+    $directory = sys_get_temp_dir().DIRECTORY_SEPARATOR.'pest-tia-fake-git-'.bin2hex(random_bytes(8));
+    mkdir($directory);
+    file_put_contents($directory.'/git', "#!/bin/sh\nif [ \"\$1\" = cat-file ] && [ \"\$2\" = ".$mode." ]; then\n  read -r first\n  cat > /dev/null\n  ".$catFile."\nfi\nexec ".escapeshellarg($realGit)." \"\$@\"\n");
+    chmod($directory.'/git', 0755);
+
+    $path = (string) getenv('PATH');
+    $envPath = $_ENV['PATH'] ?? null;
+    $serverPath = $_SERVER['PATH'] ?? null;
+
+    putenv('PATH='.$directory.PATH_SEPARATOR.$path);
+    $_SERVER['PATH'] = $_ENV['PATH'] = $directory.PATH_SEPARATOR.$path;
+
+    try {
+        return $run();
+    } finally {
+        putenv('PATH='.$path);
+        $_SERVER['PATH'] = $serverPath ?? $path;
+
+        if ($envPath !== null) {
+            $_ENV['PATH'] = $envPath;
+        } else {
+            unset($_ENV['PATH']);
+        }
+
+        new Process(['rm', '-rf', $directory])->run();
+    }
+}
+
 it('reads many baselines with one call and gives the same content as one call per file', function (): void {
     $monorepo = tiaMonorepoRepository();
     $root = $monorepo['root'];
@@ -482,13 +528,70 @@ it('reads many baselines with one call and gives the same content as one call pe
     $sha = $monorepo['repo']->sha();
     $paths = ['backend/app/Service.php', 'missing.php', 'empty.txt', 'backend', "new\nline.txt", 'binary.bin', "return.txt\r", 'frontend/widget.php'];
 
-    expect($git->showMany($sha, $paths))
-        ->toBe(array_map(static fn (string $path): ?string => $git->show($sha, $path), $paths))
-        ->and($git->showMany($sha, $paths)[3])->toStartWith('tree ');
+    [$succeeded, $contents] = tiaShowEach($git, $sha, $paths);
+
+    expect($succeeded)->toBeTrue()
+        ->and($contents)->toBe(array_map(static fn (string $path): ?string => $git->show($sha, $path), $paths))
+        ->and($contents[3])->toStartWith('tree ');
 })->skipOnWindows();
 
 it('reads no baseline when the commit does not exist', function (): void {
     $monorepo = tiaMonorepoRepository();
 
-    expect(new Git($monorepo['root'])->showMany(str_repeat('0', 40), ['backend/app/Service.php']))->toBe([null]);
+    expect(tiaShowEach(new Git($monorepo['root']), str_repeat('0', 40), ['backend/app/Service.php']))->toBe([true, [null]]);
+})->skipOnWindows();
+
+it('reads the baseline of each file again when the batch fails', function (string $mode, string $catFile): void {
+    $monorepo = tiaMonorepoRepository();
+    $project = $monorepo['project'];
+
+    file_put_contents($project.'/app/Service.php', "<?php\n\$service = 2;\n");
+    $monorepo['repo']->commit('Change the service');
+
+    file_put_contents($project.'/app/Service.php', "<?php\n\$service = 1;\n");
+    file_put_contents($project.'/app/Other.php', "<?php\n\$other = 1;\n");
+
+    $git = new Git($monorepo['root']);
+
+    expect(tiaWithFakeCatFile($mode, $catFile, fn (): bool => tiaShowEach($git, $monorepo['sha'], ['backend/app/Service.php'])[0]))->toBeFalse()
+        ->and(tiaWithFakeCatFile($mode, $catFile, fn (): ?array => new ChangedFiles($project)->since($monorepo['sha'])))->toBe(['app/Other.php']);
+})->with([
+    'a failed check' => ['--batch-check', 'exit 1'],
+    'a check line that does not parse' => ['--batch-check', 'echo "not a header"; exit 0'],
+    'a check without a line' => ['--batch-check', 'exit 0'],
+    'a failed read' => ['--batch', 'exit 1'],
+    'a header that does not parse after one blob' => ['--batch', 'printf "%s blob 1\nx\nnot a header\n" "$first"; exit 0'],
+    'a missing blob' => ['--batch', 'exit 0'],
+    'bytes after the last blob' => ['--batch', 'printf "%s blob 1\nx\nextra" "$first"; exit 0'],
+    'a blob without its line feed' => ['--batch', 'printf "%s blob 1\nxy" "$first"; exit 0'],
+    'another blob than the one asked' => ['--batch', 'printf "0123abcd blob 1\nx\n"; exit 0'],
+])->skipOnWindows();
+
+it('reads the baseline of many large changed files within a small memory limit', function (): void {
+    $root = sys_get_temp_dir().DIRECTORY_SEPARATOR.'pest-tia-baseline-memory-'.bin2hex(random_bytes(8));
+    mkdir($root, 0755, true);
+    tiaMonorepoRoots($root);
+
+    $repo = new GitRepo($root);
+    $repo->init('master');
+
+    foreach (range(1, 6) as $number) {
+        file_put_contents($root.'/asset'.$number.'.bin', random_bytes(8_000_000));
+    }
+
+    $repo->commit('Add the large assets');
+    $sha = $repo->sha();
+
+    foreach (range(1, 6) as $number) {
+        file_put_contents($root.'/asset'.$number.'.bin', 'x', FILE_APPEND);
+    }
+
+    $script = 'require '.var_export(dirname(__DIR__, 4).'/vendor/autoload.php', true).';'
+        .'echo json_encode(new Pest\Plugins\Tia\ChangedFiles('.var_export($root, true).')->since('.var_export($sha, true).'));';
+
+    $process = new Process([PHP_BINARY, '-d', 'memory_limit=64M', '-r', $script]);
+    $process->run();
+
+    expect($process->getErrorOutput().$process->getOutput())->not->toContain('Allowed memory size')
+        ->and($process->getOutput())->toBe('["asset1.bin","asset2.bin","asset3.bin","asset4.bin","asset5.bin","asset6.bin"]');
 })->skipOnWindows();

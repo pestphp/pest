@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Pest\Support;
 
+use Closure;
 use Symfony\Component\Process\Process;
 
 /**
@@ -12,6 +13,8 @@ use Symfony\Component\Process\Process;
 final readonly class Git
 {
     private const float TIMEOUT = 5.0;
+
+    private const int BATCH_BYTES = 8_388_608;
 
     public function __construct(
         private ?string $directory = null,
@@ -101,8 +104,7 @@ final readonly class Git
      */
     public function result(array $arguments, ?string $input = null): array
     {
-        $process = new Process(['git', ...$arguments], $this->directory, ['GIT_LITERAL_PATHSPECS' => '0', 'LC_ALL' => 'C', 'LANGUAGE' => '']);
-        $process->setTimeout($this->timeout);
+        $process = $this->process($arguments);
 
         if ($input !== null) {
             $process->setInput($input);
@@ -115,6 +117,17 @@ final readonly class Git
             'output' => $process->getOutput(),
             'errorOutput' => $process->getErrorOutput(),
         ];
+    }
+
+    /**
+     * @param  array<int, string>  $arguments
+     */
+    private function process(array $arguments): Process
+    {
+        $process = new Process(['git', ...$arguments], $this->directory, ['GIT_LITERAL_PATHSPECS' => '0', 'LC_ALL' => 'C', 'LANGUAGE' => '']);
+        $process->setTimeout($this->timeout);
+
+        return $process;
     }
 
     public function isRepository(): bool
@@ -144,50 +157,113 @@ final readonly class Git
 
     /**
      * @param  list<string>  $paths
-     * @return list<string|null>|null
+     * @param  Closure(int, string|null): void  $receive
      */
-    public function showMany(string $sha, array $paths): ?array
+    public function showEach(string $sha, array $paths, Closure $receive): bool
     {
-        $batchable = array_values(array_filter($paths, $this->fitsBatchLine(...)));
+        $batched = [];
+
+        foreach ($paths as $position => $path) {
+            if ($this->fitsBatchLine($path)) {
+                $batched[] = $position;
+            } else {
+                $receive($position, $this->show($sha, $path));
+            }
+        }
+
+        if ($batched === []) {
+            return true;
+        }
+
+        $objects = $this->batchCheck($sha, array_map(static fn (int $position): string => $paths[$position], $batched));
+
+        if ($objects === null) {
+            return false;
+        }
+
+        $blobs = [];
+
+        foreach ($objects as $line => $object) {
+            $position = $batched[$line];
+
+            if ($object === null) {
+                $receive($position, null);
+            } elseif ($object['type'] !== 'blob') {
+                $receive($position, $this->show($sha, $paths[$position]));
+            } else {
+                $blobs[$position] = $object;
+            }
+        }
+
+        return array_all($this->groupBlobs($blobs), fn (array $group): bool => $this->readBlobs($group, $receive));
+    }
+
+    /**
+     * @param  list<string>  $paths
+     * @return list<array{oid: string, type: string, bytes: int}|null>|null
+     */
+    private function batchCheck(string $sha, array $paths): ?array
+    {
+        $result = $this->result(['cat-file', '--batch-check'], implode('', array_map(static fn (string $path): string => $sha.':'.$path."\n", $paths)));
+        $headers = $result['exitCode'] === 0 ? explode("\n", $result['output']) : [];
+
+        if (array_pop($headers) !== '' || count($headers) !== count($paths)) {
+            return null;
+        }
+
         $objects = [];
 
-        if ($batchable !== []) {
-            $result = $this->result(
-                ['cat-file', '--batch'],
-                implode('', array_map(static fn (string $path): string => $sha.':'.$path."\n", $batchable)),
-            );
+        foreach ($headers as $header) {
+            $object = $this->parseCheckLine($header);
 
-            if ($result['exitCode'] !== 0) {
+            if ($object === false) {
                 return null;
             }
 
-            $objects = $this->parseBatch($result['output'], count($batchable));
-
-            if ($objects === null) {
-                return null;
-            }
+            $objects[] = $object;
         }
 
-        $contents = [];
-        $next = 0;
+        return $objects;
+    }
 
-        foreach ($paths as $path) {
-            if (! $this->fitsBatchLine($path)) {
-                $contents[] = $this->show($sha, $path);
-
-                continue;
-            }
-
-            $object = $objects[$next++];
-
-            $contents[] = match (true) {
-                $object === null => null,
-                $object['type'] === 'blob' => $object['content'],
-                default => $this->show($sha, $path),
-            };
+    /**
+     * @return array{oid: string, type: string, bytes: int}|false|null
+     */
+    private function parseCheckLine(string $header): array|false|null
+    {
+        if (preg_match('/^([0-9a-f]+) ([a-z]+) (\d+)$/', $header, $matches) !== 1) {
+            return str_ends_with($header, ' missing') || str_ends_with($header, ' ambiguous') ? null : false;
         }
 
-        return $contents;
+        return ['oid' => $matches[1], 'type' => $matches[2], 'bytes' => (int) $matches[3] + strlen($header) + 2];
+    }
+
+    /**
+     * @param  array<int, array{oid: string, type: string, bytes: int}>  $blobs
+     * @return list<non-empty-array<int, string>>
+     */
+    private function groupBlobs(array $blobs): array
+    {
+        $groups = [];
+        $group = [];
+        $groupBytes = 0;
+
+        foreach ($blobs as $position => $blob) {
+            if ($group !== [] && $groupBytes + $blob['bytes'] > self::BATCH_BYTES) {
+                $groups[] = $group;
+                $group = [];
+                $groupBytes = 0;
+            }
+
+            $group[$position] = $blob['oid'];
+            $groupBytes += $blob['bytes'];
+        }
+
+        if ($group !== []) {
+            $groups[] = $group;
+        }
+
+        return $groups;
     }
 
     private function fitsBatchLine(string $path): bool
@@ -196,45 +272,69 @@ final readonly class Git
     }
 
     /**
-     * @return list<array{type: string, content: string}|null>|null
+     * @param  non-empty-array<int, string>  $blobs
+     * @param  Closure(int, string|null): void  $receive
      */
-    private function parseBatch(string $output, int $expected): ?array
+    private function readBlobs(array $blobs, Closure $receive): bool
     {
-        $objects = [];
-        $offset = 0;
-        $length = strlen($output);
+        $process = $this->process(['cat-file', '--batch']);
+        $process->setInput(implode("\n", $blobs)."\n");
+        $process->start();
 
-        while (count($objects) < $expected) {
-            $headerEnd = strpos($output, "\n", $offset);
+        $positions = array_keys($blobs);
+        $buffer = '';
+        $next = 0;
 
-            if ($headerEnd === false) {
-                return null;
-            }
+        foreach ($process->getIterator(Process::ITER_SKIP_ERR) as $chunk) {
+            $buffer .= $chunk;
 
-            $header = substr($output, $offset, $headerEnd - $offset);
-            $offset = $headerEnd + 1;
+            while ($next < count($positions) && ($blob = $this->takeBlob($buffer)) !== null) {
+                $position = $positions[$next++];
 
-            if (preg_match('/^[0-9a-f]+ ([a-z]+) (\d+)$/', $header, $matches) !== 1) {
-                if (str_ends_with($header, ' missing') || str_ends_with($header, ' ambiguous')) {
-                    $objects[] = null;
+                if ($blob === false || $blob['oid'] !== $blobs[$position]) {
+                    $process->stop(0);
 
-                    continue;
+                    return false;
                 }
 
-                return null;
+                $receive($position, $blob['content']);
             }
-
-            $size = (int) $matches[2];
-
-            if ($offset + $size + 1 > $length || $output[$offset + $size] !== "\n") {
-                return null;
-            }
-
-            $objects[] = ['type' => $matches[1], 'content' => substr($output, $offset, $size)];
-            $offset += $size + 1;
         }
 
-        return $offset === $length ? $objects : null;
+        $process->wait();
+
+        return $next === count($positions) && $buffer === '' && $process->getExitCode() === 0;
+    }
+
+    /**
+     * @return array{oid: string, content: string}|false|null
+     */
+    private function takeBlob(string &$buffer): array|false|null
+    {
+        $headerEnd = strpos($buffer, "\n");
+
+        if ($headerEnd === false) {
+            return null;
+        }
+
+        if (preg_match('/^([0-9a-f]+) blob (\d+)$/', substr($buffer, 0, $headerEnd), $matches) !== 1) {
+            return false;
+        }
+
+        $end = $headerEnd + 1 + (int) $matches[2];
+
+        if (strlen($buffer) <= $end) {
+            return null;
+        }
+
+        if ($buffer[$end] !== "\n") {
+            return false;
+        }
+
+        $content = substr($buffer, $headerEnd + 1, (int) $matches[2]);
+        $buffer = substr($buffer, $end + 1);
+
+        return ['oid' => $matches[1], 'content' => $content];
     }
 
     public function repositoryRoot(): ?string
