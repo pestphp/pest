@@ -2582,6 +2582,12 @@
   ✓ it ensures the given closures reports the correct class name
   ✓ it ensures the given closures reports the correct class name and suggests the [pest()] function
 
+   PASS  Tests\Unit\Support\Git
+  ✓ it raises a timed out command instead of answering with ('result')
+  ✓ it raises a timed out command instead of answering with ('raw')
+  ✓ it raises a timed out command instead of answering with ('output')
+  ✓ it raises a timed out command instead of answering with ('succeeds')
+
    PASS  Tests\Unit\Support\HigherOrderMessage
   ✓ undefined method exceptions
 
@@ -2839,4 +2845,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 44 skipped, 2107 passed (4644 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 44 skipped, 2111 passed (4652 assertions)
