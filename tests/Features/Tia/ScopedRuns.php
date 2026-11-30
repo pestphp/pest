@@ -105,3 +105,39 @@ test('a partial run with a coverage report runs its selection directly', functio
         ->and($result->replayed())->toBe(0, $result->describe())
         ->and($delta->isResultsOnly())->toBeTrue($delta->summary());
 })->skipOnWindows();
+
+test('a partial run in a repository a complete run refuses runs its selection directly', function (Closure $prepare): void {
+    $project = $prepare();
+
+    $result = $project->pest('--tia', 'tests/Unit');
+
+    expect($result->exitCode)->toBe(0, $result->describe())
+        ->and($result->tally())->toContain('4 passed')
+        ->and($result->output)->toContain('TIA does not apply to partial runs')
+        ->and($project->graphExists())->toBeFalse();
+})->with([
+    'no remote' => [function (): Project {
+        $project = Project::make('master');
+        $project->git()->removeOrigin();
+        $project->git()->switchTo('feature-x', new: true);
+
+        return $project;
+    }],
+    'no default branch' => [function (): Project {
+        $project = Project::make('master');
+        $project->git()->unsetOriginHead();
+        $project->git()->config('init.defaultBranch', 'main');
+        $project->git()->switchTo('feature-x', new: true);
+
+        return $project;
+    }],
+    'no commits' => [function (): Project {
+        $project = Project::withoutGit();
+        $project->git()->run(['init', '--quiet']);
+        $project->git()->run(['checkout', '--quiet', '-b', 'master']);
+        $project->git()->addOrigin();
+
+        return $project;
+    }],
+    'no git' => [fn (): Project => Project::withoutGit()],
+])->skipOnWindows();

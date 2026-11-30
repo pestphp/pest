@@ -34,7 +34,7 @@ test('a filtered run under --tia replays the selected test', function (): void {
         ->and($delta->isResultsOnly())->toBeTrue($delta->summary());
 })->skipOnWindows();
 
-test('a test suffix narrows the tier even though every test runs', function (): void {
+test('a test suffix narrows the tier and replays every selected test', function (): void {
     $project = Project::make('master');
     $project->seed('master');
 
