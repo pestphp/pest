@@ -27,8 +27,14 @@ jobs:
         symfony: ['8.0']
         php: ['8.4', '8.5', '8.6']
         dependency_version: [prefer-stable]
+        suite: [default, tia, visual]
+        exclude:
+        - os: ubuntu-latest
+          suite: tia
+        - os: ubuntu-latest
+          suite: visual
 
-    name: PHP ${{ matrix.php }} - Symfony ^${{ matrix.symfony }} - ${{ matrix.os }} - ${{ matrix.dependency_version }}
+    name: PHP ${{ matrix.php }} - Symfony ^${{ matrix.symfony }} - ${{ matrix.os }} - ${{ matrix.dependency_version }}${{ matrix.suite != 'default' && format(' - {0}', matrix.suite) || '' }}
 
     steps:
     - name: Checkout
@@ -68,10 +74,21 @@ jobs:
       run: composer update --${{ matrix.dependency_version }} --no-interaction --no-progress --ansi --with="symfony/console:^${{ matrix.symfony }}"
 
     - name: Unit Tests
+      if: matrix.suite == 'default'
       run: composer test:unit
 
     - name: Parallel Tests
+      if: matrix.suite == 'default'
       run: composer test:parallel
 
     - name: Integration Tests
+      if: runner.os != 'macOS'
       run: composer test:integration
+
+    - name: TIA Integration Tests
+      if: matrix.suite == 'tia'
+      run: XDEBUG_MODE=off composer test:tia
+
+    - name: Visual Integration Tests
+      if: matrix.suite == 'visual'
+      run: composer test:integration -- --exclude-group=tia
