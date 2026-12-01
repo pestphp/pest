@@ -28,7 +28,12 @@ test('passes', function (): void {
         ->toThrow(function (RuntimeException $e): void {}, 'actual message')
         ->and(function (): void {
             throw new CustomException('foo');
-        })->toThrow(new CustomException('foo'));
+        })->toThrow(new CustomException('foo'))
+        ->and(function (): void {
+            throw new RuntimeException('actual message');
+        })->toThrow(Throwable::class)
+        ->toThrow(function (Throwable $e): void {})
+        ->toThrow(Throwable::class, 'actual message');
 });
 
 test('failures 1', function (): void {
@@ -77,6 +82,16 @@ test('failures 8', function (): void {
         throw new CustomException('actual message');
     })->toThrow(new CustomException('expected message'));
 })->throws(ExpectationFailedException::class);
+
+test('failures 9', function (): void {
+    expect(function (): void {})->toThrow(Throwable::class);
+})->throws(ExpectationFailedException::class, 'Exception ['.Throwable::class.'] not thrown.');
+
+test('failures 10', function (): void {
+    expect(function (): void {
+        throw new Exception('actual message');
+    })->toThrow(JsonSerializable::class);
+})->throws(ExpectationFailedException::class, 'Failed asserting that an instance of class Exception is an instance of interface JsonSerializable.');
 
 test('failures with custom message', function (): void {
     expect(function (): void {

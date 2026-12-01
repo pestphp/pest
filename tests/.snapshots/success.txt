@@ -362,6 +362,7 @@
   ✓ it catch exceptions
   ✓ it catch exceptions and messages
   ✓ it catch exceptions, messages and code
+  ✓ it catch exceptions by interface
   ✓ it can just define the message
   ✓ it can just define the code
   ✓ it not catch exceptions if given condition is false
@@ -1201,6 +1202,8 @@
   ✓ failures 6
   ✓ failures 7
   ✓ failures 8
+  ✓ failures 9
+  ✓ failures 10
   ✓ failures with custom message
   ✓ not failures
   ✓ closure missing parameter
@@ -2882,4 +2885,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 44 skipped, 2136 passed (4703 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 44 skipped, 2139 passed (4715 assertions)
