@@ -93,11 +93,19 @@ test('failures 10', function (): void {
     })->toThrow(JsonSerializable::class);
 })->throws(ExpectationFailedException::class, 'Failed asserting that an instance of class Exception is an instance of interface JsonSerializable.');
 
+test('failures 11', function (): void {
+    expect(function (): void {})->toThrow(new CustomException('expected message'));
+})->throws(ExpectationFailedException::class, 'Exception ['.CustomException::class.'] not thrown.');
+
 test('failures with custom message', function (): void {
     expect(function (): void {
         throw new RuntimeException('actual message');
     })->toThrow(RuntimeException::class, 'expected message', 'oh no!');
 })->throws(ExpectationFailedException::class, 'oh no!');
+
+test('failures with custom message when nothing is thrown', function (): void {
+    expect(function (): void {})->toThrow(RuntimeException::class, null, 'oh no!');
+})->throws(ExpectationFailedException::class, "oh no!\nException [".RuntimeException::class.'] not thrown.');
 
 test('not failures', function (): void {
     expect(function (): void {
