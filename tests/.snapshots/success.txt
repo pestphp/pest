@@ -1021,6 +1021,8 @@
   ✓ failures with multi-dimensional arrays and custom message
   ✓ not failures
   ✓ not failures with multi-dimensional arrays
+  ✓ not pass with multi-dimensional arrays
+  ✓ not failures with only multi-dimensional arrays
 
    PASS  Tests\Features\Expect\toHaveLength
   ✓ it passes with ('Fortaleza')
@@ -2845,4 +2847,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 44 skipped, 2111 passed (4652 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 44 skipped, 2113 passed (4657 assertions)
