@@ -2736,6 +2736,34 @@
   ✓ parallel group-filtered run is not considered empty when a worker ends on a fully filtered file
   ✓ parallel group-filtered run still fails when the selection matches no tests
 
+   PASS  Tests\Visual\ParallelIncludePath
+  ✓ parallel resolves requires through the include path with dataset "value in the same argument"
+  ✓ parallel resolves requires through the include path with dataset "value as a separate argument"
+  ✓ parallel resolves requires through the include path with dataset "absolute path"
+  ✓ parallel resolves requires through the include path with dataset "several paths"
+  ✓ parallel resolves requires through the include path with dataset "directory name with an equals sign"
+  ✓ parallel resolves requires through the include path with dataset "absolute directory name with an equals sign"
+  ✓ parallel resolves requires through the include path with dataset "require in the bootstrap file"
+  ✓ parallel resolves requires through the include path with dataset "command line before the XML include path"
+  ✓ parallel resolves requires through the include path with dataset "command line before the XML include path in the bootstrap file"
+  ✓ parallel places the include path before the argument separator
+  ✓ parallel fails to resolve requires without the include path
+
+   PASS  Tests\Visual\ParallelIncludePathLeadingSpace
+  ✓ parallel keeps the leading space of an include path in the same argument as serial phpunit does
+
+   PASS  Tests\Visual\ParallelIncludePathOptionWithLeadingSpace
+  ✓ parallel reads an include path option with a leading space as serial phpunit does
+
+   PASS  Tests\Visual\ParallelIncludePathTrailingSpace
+  ✓ parallel workers keep the trailing space of an include path as serial phpunit does
+
+   PASS  Tests\Visual\ParallelIncludePathWhitespace
+  ✓ parallel accepts an include path of whitespace as serial phpunit does
+
+   PASS  Tests\Visual\ParallelIncludePathWithoutValue
+  ✓ parallel keeps the pest runner when the include path option has no value
+
    PASS  Tests\Visual\ParallelNestedDatasets
   ✓ parallel loads nested datasets from nested directories
 
@@ -2854,4 +2882,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 44 skipped, 2120 passed (4671 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 44 skipped, 2136 passed (4703 assertions)
