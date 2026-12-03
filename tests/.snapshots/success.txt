@@ -1829,6 +1829,13 @@
   ✓ compute comparable coverage with (32.53333333333333, 32.5)
   ✓ compute comparable coverage with (32.57777771232132, 32.5)
   ✓ compute comparable coverage with (100.0, 100.0)
+  ✓ coverage options accept a space separated value with dataset "min with equals sign"
+  ✓ coverage options accept a space separated value with dataset "min with space"
+  ✓ coverage options accept a space separated value with dataset "exactly with equals sign"
+  ✓ coverage options accept a space separated value with dataset "exactly with space"
+  ✓ coverage options accept a space separated value with dataset "both with space"
+  ✓ coverage options do not consume arguments owned by phpunit
+  ✓ value less coverage options do not consume the next argument
 
    PASS  Tests\Plugins\Traits
   ✓ it allows global uses
@@ -2847,4 +2854,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 44 skipped, 2113 passed (4657 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 44 skipped, 2120 passed (4671 assertions)
