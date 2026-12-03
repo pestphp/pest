@@ -27,12 +27,10 @@ jobs:
         symfony: ['8.0']
         php: ['8.4', '8.5', '8.6']
         dependency_version: [prefer-stable]
-        suite: [default, tia, visual]
+        suite: [default, tia]
         exclude:
         - os: ubuntu-latest
           suite: tia
-        - os: ubuntu-latest
-          suite: visual
 
     name: PHP ${{ matrix.php }} - Symfony ^${{ matrix.symfony }} - ${{ matrix.os }} - ${{ matrix.dependency_version }}${{ matrix.suite != 'default' && format(' - {0}', matrix.suite) || '' }}
 
@@ -90,5 +88,5 @@ jobs:
       run: XDEBUG_MODE=off composer test:tia
 
     - name: Visual Integration Tests
-      if: matrix.suite == 'visual'
+      if: runner.os == 'macOS' && matrix.suite == 'default'
       run: composer test:integration -- --exclude-group=tia
