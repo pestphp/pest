@@ -48,12 +48,14 @@ final readonly class OppositeExpectation
     public function toHaveKeys(array $keys): Expectation
     {
         foreach ($keys as $k => $key) {
+            if (is_array($key)) {
+                $this->toHaveKeys(array_keys(Arr::dot($key, $k.'.')));
+
+                continue;
+            }
+
             try {
-                if (is_array($key)) {
-                    $this->toHaveKeys(array_keys(Arr::dot($key, $k.'.')));
-                } else {
-                    $this->original->toHaveKey($key);
-                }
+                $this->original->toHaveKey($key);
             } catch (ExpectationFailedException) {
                 continue;
             }
