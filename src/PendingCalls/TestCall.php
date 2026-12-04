@@ -106,7 +106,7 @@ final class TestCall
     {
         if (is_int($exception)) {
             $exceptionCode = $exception;
-        } elseif (class_exists($exception)) {
+        } elseif (class_exists($exception) || interface_exists($exception)) {
             $this->testCaseMethod
                 ->proxies
                 ->add(Backtrace::file(), Backtrace::line(), 'expectException', [$exception]);
