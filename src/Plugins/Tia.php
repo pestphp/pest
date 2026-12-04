@@ -242,6 +242,8 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
 
     private ?string $freshGraphReason = null;
 
+    private bool $nodeLockfileDrift = false;
+
     private ?string $graphEncodeError = null;
 
     public function __construct(
@@ -873,7 +875,10 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
     {
         $stored = $graph->fingerprint();
 
-        if (! Fingerprint::structuralMatches($stored, $current)) {
+        $this->nodeLockfileDrift = Fingerprint::onlyNodeLockfileDrifted($stored, $current)
+            && $this->watchPatterns->knowsNodeDependentTests();
+
+        if (! $this->nodeLockfileDrift && ! Fingerprint::structuralMatches($stored, $current)) {
             $drift = Fingerprint::structuralDrift($stored, $current);
 
             $this->driftLabel = $this->formatStructuralDrift($drift);
@@ -915,7 +920,9 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
             ));
 
             $graph->clearResults();
-            $graph->setFingerprint($current);
+            $graph->setFingerprint($this->nodeLockfileDrift
+                ? [...$current, 'structural' => $stored['structural'] ?? []]
+                : $current);
             $this->saveGraph($graph);
             $this->deleteState(self::KEY_COVERAGE_CACHE);
         }
@@ -1382,6 +1389,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
         }
 
         $affectedFromChanges = $changed === [] ? [] : $graph->testFilesOnDisk($graph->affected($changed));
+        $affectedFromNodeLockfile = $this->nodeLockfileDrift ? $graph->testFilesOnDisk($graph->affectedByNodeDependencies()) : [];
         $rerunFromCache = [];
 
         if ($this->filteredMode && $graph->hasUnlocatedTestsToRerun($this->branch)) {
@@ -1397,10 +1405,11 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
 
         $affected = array_values(array_unique([
             ...$affectedFromChanges,
+            ...$affectedFromNodeLockfile,
             ...$rerunFromCache,
         ]));
 
-        $this->reportAffectedSummary($changed, $affectedFromChanges, $rerunFromCache, $affected, $outsideProject);
+        $this->reportAffectedSummary($changed, $affectedFromChanges, $affectedFromNodeLockfile, $rerunFromCache, $affected, $outsideProject);
 
         $affectedSet = array_fill_keys($affected, true);
         $canRefreshReplayEdges = $coverageAvailable;
@@ -1465,27 +1474,32 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
     /**
      * @param  array<int, string>  $changedFiles
      * @param  array<int, string>  $affectedFromChanges
+     * @param  array<int, string>  $affectedFromNodeLockfile
      * @param  array<int, string>  $rerunFromCache
      * @param  array<int, string>  $affected
      * @param  array<int, string>  $outsideProject
      */
-    private function reportAffectedSummary(array $changedFiles, array $affectedFromChanges, array $rerunFromCache, array $affected, array $outsideProject = []): void
+    private function reportAffectedSummary(array $changedFiles, array $affectedFromChanges, array $affectedFromNodeLockfile, array $rerunFromCache, array $affected, array $outsideProject = []): void
     {
         $this->output->writeln('');
 
         if ($affected === []) {
-            $this->renderChild('Experimental TIA mode enabled.');
+            $this->renderChild($this->nodeLockfileDrift
+                ? 'Experimental TIA mode enabled / Node lockfile changed, no JS-dependent tests affected.'
+                : 'Experimental TIA mode enabled.');
             $this->reportChangesOutsideProject($outsideProject);
 
             return;
         }
 
+        $newFromNodeLockfile = count(array_diff($affectedFromNodeLockfile, $affectedFromChanges));
+
         $newReruns = $rerunFromCache === []
             ? 0
-            : count(array_diff($rerunFromCache, $affectedFromChanges));
+            : count(array_diff($rerunFromCache, $affectedFromChanges, $affectedFromNodeLockfile));
 
         $reasons = [];
-        $singleReason = (int) ($affectedFromChanges !== []) + (int) ($newReruns > 0) === 1;
+        $singleReason = (int) ($affectedFromChanges !== []) + (int) ($newFromNodeLockfile > 0) + (int) ($newReruns > 0) === 1;
 
         if ($affectedFromChanges !== []) {
             $reasons[] = $singleReason
@@ -1500,6 +1514,12 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
                     count($changedFiles),
                     count($changedFiles) === 1 ? '' : 's',
                 );
+        }
+
+        if ($newFromNodeLockfile > 0) {
+            $reasons[] = $singleReason
+                ? 'from the Node lockfile change'
+                : sprintf('%d from the Node lockfile change', $newFromNodeLockfile);
         }
 
         if ($newReruns > 0) {
@@ -2121,6 +2141,10 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
 
         if ($currentSha !== null) {
             $graph->setRecordedAtSha($this->branch, $currentSha);
+        }
+
+        if ($this->nodeLockfileDrift && $this->startFingerprint !== null) {
+            $graph->setFingerprint($this->startFingerprint);
         }
 
         $graph->setLastRunTree(
