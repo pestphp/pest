@@ -33,3 +33,11 @@ test('not failures', function (): void {
 test('not failures with multi-dimensional arrays', function (): void {
     expect(['a' => 1, 'b', 'c' => 'world', 'foo' => ['bar' => ['bir' => 'biz']]])->not->toHaveKeys(['foo' => ['bar' => 'bir'], 'c', 'z']);
 })->throws(ExpectationFailedException::class);
+
+test('not pass with multi-dimensional arrays', function (): void {
+    expect(['a' => 1, 'b', 'c' => 'world', 'foo' => ['bar' => ['bir' => 'biz']]])->not->toHaveKeys(['foo' => ['bar' => ['baz']], 'z']);
+});
+
+test('not failures with only multi-dimensional arrays', function (): void {
+    expect(['a' => 1, 'b', 'c' => 'world', 'foo' => ['bar' => ['bir' => 'biz']]])->not->toHaveKeys(['foo' => ['bar' => ['bir']]]);
+})->throws(ExpectationFailedException::class);
