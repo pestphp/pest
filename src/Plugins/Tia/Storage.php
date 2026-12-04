@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Pest\Plugins\Tia;
 
+use Pest\Exceptions\GitTimedOut;
 use Pest\Support\Git;
-use Symfony\Component\Process\Exception\ProcessTimedOutException;
 
 /**
  * @internal
@@ -137,7 +137,7 @@ final class Storage
     {
         try {
             return new Git($projectRoot)->originUrl();
-        } catch (ProcessTimedOutException) {
+        } catch (GitTimedOut) {
             return null;
         }
     }
@@ -146,7 +146,7 @@ final class Storage
     {
         try {
             return new Git($projectRoot)->pathPrefix();
-        } catch (ProcessTimedOutException) {
+        } catch (GitTimedOut) {
             return '';
         }
     }
