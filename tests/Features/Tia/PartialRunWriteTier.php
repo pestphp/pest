@@ -21,28 +21,29 @@ test('a filtered run rewrites only the test that ran', function (): void {
         ->and($delta->isResultsOnly())->toBeTrue($delta->summary());
 })->skipOnWindows();
 
-test('a filtered run under --tia announces that tia does not apply', function (): void {
+test('a filtered run under --tia replays the selected test', function (): void {
     $project = Project::make('master');
     $project->seed('master');
 
     $result = $project->pest('--tia', '--filter=adds two numbers');
     $delta = $project->delta();
 
-    expect($result->output)->toContain('TIA does not apply to partial runs')
-        ->and($delta->writtenCount())->toBe(1, $delta->summary())
+    expect($result->output)->not->toContain('TIA does not apply to partial runs')
+        ->and($result->replayed())->toBe(1, $result->describe())
+        ->and($delta->writtenCount())->toBe(0, $delta->summary())
         ->and($delta->isResultsOnly())->toBeTrue($delta->summary());
 })->skipOnWindows();
 
-test('a test suffix narrows the tier even though every test runs', function (): void {
+test('a test suffix narrows the tier and replays every selected test', function (): void {
     $project = Project::make('master');
     $project->seed('master');
 
     $result = $project->pest('--tia', '--test-suffix=Test.php');
     $delta = $project->delta();
 
-    expect($result->output)->toContain('TIA does not apply to partial runs')
-        ->and($result->tally())->toContain(Project::TOTAL_TESTS.' passed')
-        ->and($delta->writtenCount())->toBe(Project::TOTAL_TESTS, $delta->summary())
+    expect($result->tally())->toContain(Project::TOTAL_TESTS.' passed')
+        ->and($result->replayed())->toBe(Project::TOTAL_TESTS, $result->describe())
+        ->and($delta->writtenCount())->toBe(0, $delta->summary())
         ->and($delta->isResultsOnly())->toBeTrue($delta->summary());
 })->skipOnWindows();
 
@@ -73,7 +74,7 @@ test('a dirty run narrows to the uncommitted test edit', function (): void {
     $result = $project->pest('--tia', '--dirty');
     $delta = $project->delta();
 
-    expect($result->output)->toContain('TIA does not apply to partial runs')
+    expect($result->affected())->toBe(3, $result->describe())
         ->and($result->tally())->toContain('3 passed')
         ->and($delta->removed())->toBe(0, $delta->summary())
         ->and($delta->structureMoved())->toBeFalse($delta->summary());
@@ -86,13 +87,14 @@ test('filtered mode yields to an explicit filter', function (): void {
     $result = $project->pest('--tia', '--filtered', '--filter=adds two numbers');
     $delta = $project->delta();
 
-    expect($result->output)->toContain('TIA does not apply to partial runs')
+    expect($result->output)->not->toContain('No affected tests found')
         ->and($result->tally())->toContain('1 passed')
-        ->and($delta->writtenCount())->toBe(1, $delta->summary())
+        ->and($result->replayed())->toBe(1, $result->describe())
+        ->and($delta->writtenCount())->toBe(0, $delta->summary())
         ->and($delta->isResultsOnly())->toBeTrue($delta->summary());
 })->skipOnWindows();
 
-test('an env flag narrows exactly like the option it mirrors', function (string $variable): void {
+test('an env flag narrows exactly like the option it mirrors', function (string $variable, int $replayed): void {
     $project = Project::make('master');
     $project->seed('master');
 
@@ -102,10 +104,14 @@ test('an env flag narrows exactly like the option it mirrors', function (string 
 
     $delta = $project->delta();
 
-    expect($result->output)->toContain('TIA does not apply to partial runs')
-        ->and($delta->writtenCount())->toBe(1, $delta->summary())
+    expect($result->output)->not->toContain('TIA does not apply to partial runs')
+        ->and($result->replayed())->toBe($replayed, $result->describe())
+        ->and($delta->writtenCount())->toBe(1 - $replayed, $delta->summary())
         ->and($delta->isResultsOnly())->toBeTrue($delta->summary());
-})->with(['PEST_TIA', 'PEST_TIA_FILTERED'])->skipOnWindows();
+})->with([
+    'PEST_TIA' => ['PEST_TIA', 1],
+    'PEST_TIA_FILTERED' => ['PEST_TIA_FILTERED', 0],
+])->skipOnWindows();
 
 test('a partial run does not purge the graph even with --fresh', function (): void {
     $project = Project::make('master');
@@ -151,20 +157,20 @@ test('a shard is a partial run', function (): void {
     $result = $project->pest('--tia', '--shard=1/2');
     $delta = $project->delta();
 
-    expect($result->output)->toContain('TIA does not apply to partial runs')
+    expect($result->replayed())->toBeGreaterThan(0, $result->describe())
         ->and($delta->removed())->toBe(0, $delta->summary())
         ->and($delta->isResultsOnly())->toBeTrue($delta->summary());
 })->skipOnWindows();
 
-test('a parallel partial run records the test that ran, like a sequential one', function (): void {
+test('a parallel partial run replays the selected test, like a sequential one', function (): void {
     $project = Project::make('master');
     $project->seed('master');
 
     $result = $project->pest('--tia', '--parallel', '--processes=2', '--filter=adds two numbers');
     $delta = $project->delta();
 
-    expect($result->output)->toContain('TIA does not apply to partial runs')
-        ->and($result->tally())->toContain('1 passed')
-        ->and($delta->writtenCount())->toBe(1, $delta->summary())
+    expect($result->tally())->toContain('1 passed')
+        ->and($result->replayed())->toBe(1, $result->describe())
+        ->and($delta->writtenCount())->toBe(0, $delta->summary())
         ->and($delta->isResultsOnly())->toBeTrue($delta->summary());
 })->skipOnWindows();
