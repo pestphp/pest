@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Pest\Support;
 
 use Closure;
+use Pest\Exceptions\GitTimedOut;
+use Symfony\Component\Process\Exception\ProcessTimedOutException;
 use Symfony\Component\Process\Process;
 
 /**
@@ -110,7 +112,11 @@ final readonly class Git
             $process->setInput($input);
         }
 
-        $process->run();
+        try {
+            $process->run();
+        } catch (ProcessTimedOutException) {
+            throw new GitTimedOut($arguments, $this->timeout);
+        }
 
         return [
             'exitCode' => $process->getExitCode() ?? 1,
@@ -277,10 +283,24 @@ final readonly class Git
      */
     private function readBlobs(array $blobs, Closure $receive): bool
     {
-        $process = $this->process(['cat-file', '--batch']);
+        $arguments = ['cat-file', '--batch'];
+        $process = $this->process($arguments);
         $process->setInput(implode("\n", $blobs)."\n");
         $process->start();
 
+        try {
+            return $this->streamBlobs($process, $blobs, $receive);
+        } catch (ProcessTimedOutException) {
+            throw new GitTimedOut($arguments, $this->timeout);
+        }
+    }
+
+    /**
+     * @param  non-empty-array<int, string>  $blobs
+     * @param  Closure(int, string|null): void  $receive
+     */
+    private function streamBlobs(Process $process, array $blobs, Closure $receive): bool
+    {
         $positions = array_keys($blobs);
         $buffer = '';
         $next = 0;

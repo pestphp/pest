@@ -10,6 +10,7 @@ use Pest\Contracts\Plugins\AddsOutput;
 use Pest\Contracts\Plugins\HandlesArguments;
 use Pest\Contracts\Plugins\HandlesOriginalArguments;
 use Pest\Contracts\Plugins\Terminable;
+use Pest\Exceptions\GitTimedOut;
 use Pest\Exceptions\InvalidOption;
 use Pest\Exceptions\MissingDependency;
 use Pest\Exceptions\NoAffectedTestsFound;
@@ -441,11 +442,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
             return null;
         }
 
-        $projectRoot = TestSuite::getInstance()->rootPath;
-        $real = @realpath($filename);
-        $rel = $real !== false
-            ? str_replace(DIRECTORY_SEPARATOR, '/', substr($real, strlen(rtrim($projectRoot, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR)))
-            : null;
+        $rel = $this->projectRelativeTestFile($filename);
 
         if ($rel !== null && isset($this->affectedFiles[$rel])) {
             $this->affectedCount++;
@@ -487,6 +484,31 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
         }
 
         return $result;
+    }
+
+    private function projectRelativeTestFile(string $filename): ?string
+    {
+        $projectRoot = TestSuite::getInstance()->rootPath;
+        $real = @realpath($filename);
+
+        return $real !== false
+            ? str_replace(DIRECTORY_SEPARATOR, '/', substr($real, strlen(rtrim($projectRoot, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR)))
+            : null;
+    }
+
+    private function refreshesEdgesOf(string $testFile): bool
+    {
+        $rel = $this->projectRelativeTestFile($testFile);
+
+        if ($rel === null || ! $this->replayGraph instanceof Graph) {
+            return true;
+        }
+
+        if (! $this->replayGraph->knowsTest($rel)) {
+            return ! $this->piggybackCoverage;
+        }
+
+        return isset($this->affectedFiles[$rel]);
     }
 
     public function getAssertionCount(string $testId): int
@@ -637,7 +659,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
 
         $projectRoot = TestSuite::getInstance()->rootPath;
         $perTest = $this->piggybackCoverage
-            ? $this->mergePerTestFiles($this->coverageCollector->perTestFiles(), $recorder->perTestFiles())
+            ? $this->mergePerTestFiles(array_filter($this->coverageCollector->perTestFiles(), $this->refreshesEdgesOf(...), ARRAY_FILTER_USE_KEY), $recorder->perTestFiles())
             : $recorder->perTestFiles();
 
         if ($perTest === []) {
@@ -1246,6 +1268,8 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
      */
     private function activateWorkerRecorderForReplay(array $arguments): array
     {
+        $this->recorder->recordOnly($this->refreshesEdgesOf(...));
+
         if ($this->piggybackCoverage) {
             $this->recorder->activateLinkTracking();
             $this->recordingActive = true;
@@ -1256,10 +1280,12 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
         $recorder = $this->recorder;
 
         if (! $recorder->driverAvailable()) {
-            $this->state->write(
-                self::KEY_WORKER_NO_DRIVER_PREFIX.$this->workerToken().'.json',
-                '{}',
-            );
+            if ($this->affectedFiles !== []) {
+                $this->state->write(
+                    self::KEY_WORKER_NO_DRIVER_PREFIX.$this->workerToken().'.json',
+                    '{}',
+                );
+            }
 
             return $arguments;
         }
@@ -1377,7 +1403,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
         $this->reportAffectedSummary($changed, $affectedFromChanges, $rerunFromCache, $affected, $outsideProject);
 
         $affectedSet = array_fill_keys($affected, true);
-        $canRefreshReplayEdges = $affected !== [] && $coverageAvailable;
+        $canRefreshReplayEdges = $coverageAvailable;
 
         $this->replayRan = true;
         $this->replayGraph = $graph;
@@ -1397,6 +1423,8 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
 
         if (! Parallel::isEnabled()) {
             if ($canRefreshReplayEdges) {
+                $this->recorder->recordOnly($this->refreshesEdgesOf(...));
+
                 if ($this->piggybackCoverage) {
                     $this->recorder->activateLinkTracking();
                 } else {
@@ -2174,7 +2202,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
             );
         }
 
-        $graph->markKnownTestFiles(array_keys($touchedFiles));
+        $graph->markKnownTestFiles(array_values(array_filter(array_keys($touchedFiles), $this->refreshesEdgesOf(...))));
         $graph->pruneStaleResults($this->branch, array_keys($touchedFiles), array_keys($results));
         $this->reclaim($graph);
 
@@ -2190,7 +2218,11 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
         $graph->pruneMissingTests();
         $graph->pruneResultsForMissingFiles($this->branch);
 
-        $branches = new ChangedFiles(TestSuite::getInstance()->rootPath)->branchNames();
+        try {
+            $branches = new ChangedFiles(TestSuite::getInstance()->rootPath)->branchNames();
+        } catch (GitTimedOut) {
+            return;
+        }
 
         if ($branches === null) {
             return;
@@ -2231,7 +2263,9 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
 
         try {
             $this->resolveBranch($projectRoot);
-        } catch (MissingDependency|TiaGitFailed) {
+        } catch (MissingDependency) {
+        } catch (TiaGitFailed|GitTimedOut) {
+            return;
         }
 
         $graph->setFallbackBranch($this->fallbackBranch);
@@ -2269,7 +2303,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
         }
 
         if ($markKnownTestFiles) {
-            $graph->markKnownTestFiles(array_keys($touchedFiles));
+            $graph->markKnownTestFiles(array_values(array_filter(array_keys($touchedFiles), $this->refreshesEdgesOf(...))));
         }
 
         if ($complete) {
@@ -2392,8 +2426,6 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
             return;
         }
 
-        $this->branchResolved = true;
-
         $changedFiles = new ChangedFiles($projectRoot);
 
         $resolved = $this->resolveFallbackBranch($changedFiles);
@@ -2406,6 +2438,8 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
         $this->branch = $changedFiles->currentBranch()
             ?? CiBranch::detectCurrent()
             ?? $this->workspaceBranch($projectRoot);
+
+        $this->branchResolved = true;
     }
 
     private function workspaceBranch(string $projectRoot): string
@@ -2641,7 +2675,11 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
 
         $git = new Git($projectRoot);
 
-        $baseline = $git->show($sha, $git->pathPrefix().'composer.lock');
+        try {
+            $baseline = $git->show($sha, $git->pathPrefix().'composer.lock');
+        } catch (GitTimedOut) {
+            return '';
+        }
 
         if ($baseline === null) {
             return '';

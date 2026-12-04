@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Pest\Plugins\Tia;
 
+use Pest\Exceptions\GitTimedOut;
 use Pest\Plugins\Tia\Contracts\Lockfile;
 use Pest\Support\Git;
 use Symfony\Component\Process\Exception\ExceptionInterface as ProcessException;
@@ -316,7 +317,7 @@ final readonly class Fingerprint
 
         try {
             $result = new Git($projectRoot)->checkIgnore([$relativePath]);
-        } catch (ProcessException) {
+        } catch (ProcessException|GitTimedOut) {
             return $cache[$key] = true;
         }
 

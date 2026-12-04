@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Pest\Plugins\Tia;
 
+use Closure;
 use Pest\Support\Arr;
 use Pest\Support\Container;
 use Pest\TestSuite;
@@ -46,6 +47,9 @@ final class Recorder
 
     private ?SourceScope $sourceScope = null;
 
+    /** @var (Closure(string): bool)|null */
+    private ?Closure $recordsTestFile = null;
+
     public function activate(): void
     {
         $this->active = true;
@@ -55,6 +59,14 @@ final class Recorder
     public function activateLinkTracking(): void
     {
         $this->active = true;
+    }
+
+    /**
+     * @param  Closure(string): bool  $recordsTestFile
+     */
+    public function recordOnly(Closure $recordsTestFile): void
+    {
+        $this->recordsTestFile = $recordsTestFile;
     }
 
     public function isActive(): bool
@@ -100,6 +112,10 @@ final class Recorder
         $file = $this->resolveTestFile($className, $fallbackFile);
 
         if ($file === null) {
+            return;
+        }
+
+        if ($this->recordsTestFile instanceof Closure && ! ($this->recordsTestFile)($file)) {
             return;
         }
 
@@ -428,6 +444,7 @@ final class Recorder
         $this->classFileCache = [];
         $this->classUsesDatabaseCache = [];
         $this->sourceScope = null;
+        $this->recordsTestFile = null;
         $this->active = false;
         $this->captureCoverage = false;
     }

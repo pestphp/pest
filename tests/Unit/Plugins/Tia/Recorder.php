@@ -58,3 +58,36 @@ describe('activateLinkTracking()', function (): void {
         expect($recorder->perTestTables())->toBeEmpty();
     });
 });
+
+describe('recordOnly()', function (): void {
+    it('records only the test files it accepts', function (): void {
+        $recorder = new Recorder;
+        $recorder->activateLinkTracking();
+        $recorder->recordOnly(fn (string $testFile): bool => $testFile === '/project/tests/Feature/NewTest.php');
+
+        $recorder->beginTest('Some\Missing\TestClass', 'known', '/project/tests/Feature/KnownTest.php');
+        $recorder->linkSource('/project/app/Known.php');
+        $recorder->linkTable('known');
+        $recorder->endTest();
+
+        $recorder->beginTest('Some\Missing\TestClass', 'new', '/project/tests/Feature/NewTest.php');
+        $recorder->linkSource('/project/app/New.php');
+        $recorder->endTest();
+
+        expect($recorder->perTestFiles())->toBe(['/project/tests/Feature/NewTest.php' => ['/project/app/New.php']])
+            ->and($recorder->perTestTables())->toBeEmpty();
+    });
+
+    it('records each test file again after a reset', function (): void {
+        $recorder = new Recorder;
+        $recorder->recordOnly(fn (string $testFile): bool => false);
+        $recorder->reset();
+        $recorder->activateLinkTracking();
+
+        $recorder->beginTest('Some\Missing\TestClass', 'known', '/project/tests/Feature/KnownTest.php');
+        $recorder->linkSource('/project/app/Known.php');
+        $recorder->endTest();
+
+        expect($recorder->perTestFiles())->toBe(['/project/tests/Feature/KnownTest.php' => ['/project/app/Known.php']]);
+    });
+});

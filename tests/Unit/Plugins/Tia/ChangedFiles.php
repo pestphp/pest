@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Pest\Exceptions\GitTimedOut;
 use Pest\Plugins\Tia\ChangedFiles;
 use Pest\Plugins\Tia\ExternalSources;
 use Pest\Plugins\Tia\Fingerprint;
@@ -566,6 +567,14 @@ it('reads the baseline of each file again when the batch fails', function (strin
     'a blob without its line feed' => ['--batch', 'printf "%s blob 1\nxy" "$first"; exit 0'],
     'another blob than the one asked' => ['--batch', 'printf "0123abcd blob 1\nx\n"; exit 0'],
 ])->skipOnWindows();
+
+it('raises a timed out read of the baseline blobs instead of answering', function (): void {
+    $monorepo = tiaMonorepoRepository();
+    $git = new Git($monorepo['root'], 0.5);
+
+    expect(fn (): mixed => tiaWithFakeCatFile('--batch', 'sleep 5; exit 0', fn (): array => tiaShowEach($git, $monorepo['sha'], ['backend/app/Service.php'])))
+        ->toThrow(GitTimedOut::class, 'Git did not answer within 0.5 seconds: git cat-file --batch');
+})->skipOnWindows();
 
 it('reads the baseline of many large changed files within a small memory limit', function (): void {
     $root = sys_get_temp_dir().DIRECTORY_SEPARATOR.'pest-tia-baseline-memory-'.bin2hex(random_bytes(8));
