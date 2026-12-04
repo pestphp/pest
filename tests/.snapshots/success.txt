@@ -2029,6 +2029,20 @@
   ✓ it reports no change for an external input it cannot read
   ✓ it keeps a snapshotted file whose name is a number as a string
   ✓ it keeps a branch whose name is a number as a string
+  ✓ it reads the baseline of many changed files and keeps their order
+  ✓ it reads many baselines with one call and gives the same content as one call per file
+  ✓ it reads no baseline when the commit does not exist
+  ✓ it reads the baseline of each file again when the batch fails with dataset "a failed check"
+  ✓ it reads the baseline of each file again when the batch fails with dataset "a check line that does not parse"
+  ✓ it reads the baseline of each file again when the batch fails with dataset "a check without a line"
+  ✓ it reads the baseline of each file again when the batch fails with dataset "a failed read"
+  ✓ it reads the baseline of each file again when the batch fails with dataset "a header that does not parse after one blob"
+  ✓ it reads the baseline of each file again when the batch fails with dataset "a missing blob"
+  ✓ it reads the baseline of each file again when the batch fails with dataset "bytes after the last blob"
+  ✓ it reads the baseline of each file again when the batch fails with dataset "a blob without its line feed"
+  ✓ it reads the baseline of each file again when the batch fails with dataset "another blob than the one asked"
+  ✓ it raises a timed out read of the baseline blobs instead of answering
+  ✓ it reads the baseline of many large changed files within a small memory limit
 
    PASS  Tests\Unit\Plugins\Tia\ConfigurationFile
   ✓ it fingerprints the path and the content of the configuration file
@@ -2904,4 +2918,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 45 skipped, 2155 passed (4735 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 45 skipped, 2169 passed (4762 assertions)

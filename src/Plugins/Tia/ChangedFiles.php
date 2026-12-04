@@ -312,36 +312,47 @@ final class ChangedFiles
      */
     private function filterBehaviourallyUnchanged(array $files, string $sha): array
     {
-        $remaining = [];
+        $files = array_values($files);
+        $currentHashes = array_map($this->currentHash(...), $files);
+        $present = array_filter($currentHashes, static fn (?string $hash): bool => $hash !== null);
+        $indexes = array_keys($present);
+        $matches = $this->matchesAtSha($sha, array_map(static fn (int $index): string => $files[$index], $indexes), array_values($present));
+        $unchanged = [];
 
-        foreach ($files as $file) {
-            $currentHash = $this->currentHash($file);
-
-            if ($currentHash === null) {
-                $remaining[] = $file;
-
-                continue;
-            }
-
-            $baselineContent = $this->contentAtSha($sha, $file);
-
-            if ($baselineContent === null) {
-                $remaining[] = $file;
-
-                continue;
-            }
-
-            if ($currentHash !== ContentHash::ofContent($file, $baselineContent)) {
-                $remaining[] = $file;
+        foreach ($indexes as $position => $index) {
+            if ($matches[$position] ?? false) {
+                $unchanged[$index] = true;
             }
         }
 
-        return $remaining;
+        return array_values(array_filter($files, static fn (int $index): bool => ! isset($unchanged[$index]), ARRAY_FILTER_USE_KEY));
     }
 
-    private function contentAtSha(string $sha, string $path): ?string
+    /**
+     * @param  list<string>  $paths
+     * @param  list<string>  $hashes
+     * @return array<int, bool>
+     */
+    private function matchesAtSha(string $sha, array $paths, array $hashes): array
     {
-        return $this->git->show($sha, $this->gitPrefix().$path);
+        if ($paths === []) {
+            return [];
+        }
+
+        $matches = [];
+        $compare = static function (int $position, ?string $content) use (&$matches, $paths, $hashes): void {
+            $matches[$position] = $content !== null && $hashes[$position] === ContentHash::ofContent($paths[$position], $content);
+        };
+
+        $repositoryPaths = array_map(fn (string $path): string => $this->gitPrefix().$path, $paths);
+
+        if (! $this->scan()->showEach($sha, $repositoryPaths, $compare)) {
+            foreach ($repositoryPaths as $position => $path) {
+                $compare($position, $this->git->show($sha, $path));
+            }
+        }
+
+        return $matches;
     }
 
     private function filterIgnoredOutsideProject(): void
