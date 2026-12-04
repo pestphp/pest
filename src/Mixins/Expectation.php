@@ -847,7 +847,7 @@ final class Expectation
                 return $this;
             }
 
-            if (! class_exists($exception)) {
+            if (! class_exists($exception) && ! interface_exists($exception)) {
                 if ($e instanceof Error && "Class \"$exception\" not found" === $e->getMessage()) {
                     Assert::assertTrue(true);
 
@@ -872,7 +872,7 @@ final class Expectation
 
         Assert::assertTrue(true);
 
-        if (! $exception instanceof Throwable && ! class_exists($exception)) {
+        if (! $exception instanceof Throwable && ! class_exists($exception) && ! interface_exists($exception)) {
             throw new ExpectationFailedException("Exception with message [$exception] not thrown.");
         }
 

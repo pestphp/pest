@@ -79,9 +79,6 @@ final class Parallel implements HandlesArguments
         return null;
     }
 
-    /**
-     * {@inheritdoc}
-     */
     public function handleArguments(array $arguments): array
     {
         if ($this->hasArgumentsThatWouldBeFasterWithoutParallel()) {
@@ -182,7 +179,7 @@ final class Parallel implements HandlesArguments
     {
         $argv = new ArgvInput;
         if ($argv->hasParameterOption('--teamcity')) {
-            $arguments[] = '--teamcity';
+            $arguments = $this->pushArgument('--teamcity', $arguments);
         }
 
         return $arguments;

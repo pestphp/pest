@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Pest\Plugins\Tia\Recorder;
+use Symfony\Component\Process\Process;
 
 describe('activateLinkTracking()', function (): void {
     it('tracks tables without a coverage driver', function (): void {
@@ -57,6 +58,56 @@ describe('activateLinkTracking()', function (): void {
 
         expect($recorder->perTestTables())->toBeEmpty();
     });
+});
+
+describe('activate()', function (): void {
+    it('keeps xdebug from tracing the vendor directory of the project', function (): void {
+        $projectRoot = sys_get_temp_dir().DIRECTORY_SEPARATOR.'pest-tia-xdebug-filter-'.bin2hex(random_bytes(4));
+        mkdir($projectRoot.'/app', 0755, true);
+        mkdir($projectRoot.'/vendor/acme', 0755, true);
+        file_put_contents($projectRoot.'/app/Inside.php', "<?php\nfunction pest_tia_inside(): int\n{\n    return 1;\n}\n");
+        file_put_contents($projectRoot.'/vendor/acme/Outside.php', "<?php\nfunction pest_tia_outside(): int\n{\n    return 2;\n}\n");
+        file_put_contents($projectRoot.'/record.php', sprintf(<<<'PHP'
+            <?php
+            require %s;
+            \Pest\TestSuite::getInstance(%s, 'tests');
+            (new \Pest\Plugins\Tia\Recorder)->activate(\Pest\Plugins\Tia\ConfigurationFile::projectDefault());
+            require %s;
+            require %s;
+            \xdebug_start_code_coverage();
+            pest_tia_inside();
+            pest_tia_outside();
+            echo json_encode(array_keys(\xdebug_get_code_coverage()));
+            PHP,
+            var_export(dirname(__DIR__, 4).'/vendor/autoload.php', true),
+            var_export($projectRoot, true),
+            var_export($projectRoot.'/app/Inside.php', true),
+            var_export($projectRoot.'/vendor/acme/Outside.php', true),
+        ));
+
+        $process = new Process(
+            [PHP_BINARY, '-d', 'pcov.enabled=0', $projectRoot.'/record.php'],
+            $projectRoot,
+            ['XDEBUG_MODE' => 'coverage'],
+        );
+        $process->run();
+
+        $realRoot = (string) realpath($projectRoot);
+        $traced = json_decode($process->getOutput(), true);
+
+        foreach (['app/Inside.php', 'vendor/acme/Outside.php', 'record.php'] as $file) {
+            unlink($projectRoot.'/'.$file);
+        }
+
+        rmdir($projectRoot.'/vendor/acme');
+        rmdir($projectRoot.'/vendor');
+        rmdir($projectRoot.'/app');
+        rmdir($projectRoot);
+
+        expect($traced)->toBeArray($process->getErrorOutput().$process->getOutput())
+            ->toContain($realRoot.'/app/Inside.php')
+            ->not->toContain($realRoot.'/vendor/acme/Outside.php');
+    })->skip(! extension_loaded('xdebug'), 'Xdebug is not installed.')->skipOnWindows();
 });
 
 describe('recordOnly()', function (): void {

@@ -47,13 +47,19 @@ final class Recorder
 
     private ?SourceScope $sourceScope = null;
 
+    private bool $coverageFilterApplied = false;
+
     /** @var (Closure(string): bool)|null */
     private ?Closure $recordsTestFile = null;
 
-    public function activate(): void
+    public function activate(?ConfigurationFile $configuration = null): void
     {
         $this->active = true;
         $this->captureCoverage = true;
+
+        if ($configuration instanceof ConfigurationFile) {
+            $this->restrictCoverageToSourceScope($configuration);
+        }
     }
 
     public function activateLinkTracking(): void
@@ -427,6 +433,30 @@ final class Recorder
         return $out;
     }
 
+    private function restrictCoverageToSourceScope(ConfigurationFile $configuration): void
+    {
+        if ($this->coverageFilterApplied || ! $this->driverAvailable() || $this->driver !== 'xdebug') {
+            return;
+        }
+
+        $projectRoot = TestSuite::getInstance()->rootPath;
+        $scope = $configuration->sourceScope($projectRoot);
+
+        if (! $scope instanceof SourceScope) {
+            return;
+        }
+
+        $excludedPaths = $scope->coverageExcludePaths($projectRoot);
+
+        if ($excludedPaths === []) {
+            return;
+        }
+
+        \xdebug_set_filter(\XDEBUG_FILTER_CODE_COVERAGE, \XDEBUG_PATH_EXCLUDE, $excludedPaths);
+
+        $this->coverageFilterApplied = true;
+    }
+
     private function sourceScope(): SourceScope
     {
         return $this->sourceScope ??= SourceScope::fromProjectRoot(TestSuite::getInstance()->rootPath);
@@ -435,6 +465,11 @@ final class Recorder
     public function reset(): void
     {
         ReadCapture::stop();
+
+        if ($this->coverageFilterApplied) {
+            \xdebug_set_filter(\XDEBUG_FILTER_CODE_COVERAGE, \XDEBUG_FILTER_NONE, []);
+            $this->coverageFilterApplied = false;
+        }
 
         $this->currentTestFile = null;
         $this->perTestFiles = [];

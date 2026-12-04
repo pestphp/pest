@@ -223,6 +223,10 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
 
     private bool $resultsOnlyWrites = false;
 
+    private bool $scoped = false;
+
+    private bool $announcesPartialRun = false;
+
     private bool $flushesWorkerResults = false;
 
     private bool $unreadableGraphReported = false;
@@ -554,19 +558,29 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
 
         $hasExplicitPath = $this->hasExplicitPathArgument($arguments);
         $partial = ! $isWorker && ($hasExplicitPath || $this->hasPartialSelection($arguments));
-        $disabled = $disabled || $partial || $this->hasListingOption($arguments);
-
+        $freshRequested = $this->hasArgument(self::FRESH_OPTION, $arguments);
+        $refetchRequested = $this->hasArgument(self::REFETCH_OPTION, $arguments);
         $mutating = self::isMutationRun($this->originalArguments);
+        $this->scoped = $partial
+            && ! $freshRequested
+            && ! $refetchRequested
+            && ! $mutating
+            && ! $this->coverageReportActive();
+        $disabled = $disabled || ($partial && ! $this->scoped) || $this->hasListingOption($arguments);
+
+        if ($partial) {
+            $this->resultsOnlyWrites = true;
+        }
 
         if (getenv(self::ENV_MUTATION_TESTING) !== false) {
             $this->writesSuppressed = true;
         }
         $enabled = ! $disabled && ($cliEnabled || $alwaysEnabled);
-        $this->filteredMode = ($this->hasArgument(self::FILTERED_OPTION, $arguments) || self::envFlagEnabled(self::ENV_FILTERED) || $watchPatterns->isFiltered())
-            && ! $hasExplicitPath
+        $filteredRequested = $this->hasArgument(self::FILTERED_OPTION, $arguments) || self::envFlagEnabled(self::ENV_FILTERED) || $watchPatterns->isFiltered();
+        $this->filteredMode = $filteredRequested
+            && ! $partial
             && ! $this->coverageReportActive();
-        $freshRequested = $this->hasArgument(self::FRESH_OPTION, $arguments);
-        $this->forceRefetch = $this->hasArgument(self::REFETCH_OPTION, $arguments);
+        $this->forceRefetch = $refetchRequested;
 
         $arguments = $this->popArgument(self::OPTION, $arguments);
         $arguments = $this->popArgument(self::NO_OPTION, $arguments);
@@ -576,22 +590,14 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
         $arguments = $this->popArgument(self::LOCALLY_OPTION, $arguments);
         $arguments = $this->popArgument(self::BASELINED_OPTION, $arguments);
 
+        $this->announcesPartialRun = $partial
+            && ($cliEnabled || $freshRequested || $refetchRequested || ($filteredRequested && ! $hasExplicitPath && ! $this->coverageReportActive()));
+
         if ($disabled) {
-            $this->requestWorkerResults();
-
-            if ($partial) {
-                $this->resultsOnlyWrites = true;
-
-                if ($cliEnabled || $freshRequested || $this->forceRefetch || $this->filteredMode) {
-                    $this->output->writeln('');
-                    $this->renderChild('TIA does not apply to partial runs — running the selected tests directly.');
-                }
-            }
-
             $this->forceRefetch = false;
             $this->filteredMode = false;
 
-            return $arguments;
+            return $this->runSelectionDirectly($arguments);
         }
 
         if (! $isWorker && $mutating && ($enabled || $this->forceRefetch)) {
@@ -934,6 +940,10 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
         try {
             $this->resolveBranch($projectRoot);
         } catch (MissingDependency|TiaGitFailed $missingGit) {
+            if ($this->scoped) {
+                return $this->runSelectionDirectly($arguments);
+            }
+
             $repository = new ChangedFiles($projectRoot);
 
             if ($repository->isRepository() && ! $repository->hasCommits()) {
@@ -944,6 +954,10 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
         }
 
         if (! $this->fallbackBranchResolved) {
+            if ($this->scoped) {
+                return $this->runSelectionDirectly($arguments);
+            }
+
             Panic::with(new ChangedFiles($projectRoot)->hasRemote()
                 ? new TiaRequiresDefaultBranch
                 : new TiaRequiresRemote);
@@ -959,6 +973,17 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
         }
 
         $graph = ($forceRebuild || $this->forceRefetch) ? null : $this->loadGraph($projectRoot);
+
+        if ($graph instanceof Graph && $this->scoped) {
+            $drift = [
+                ...Fingerprint::structuralDrift($graph->fingerprint(), $fingerprint),
+                ...Fingerprint::environmentalDrift($graph->fingerprint(), $fingerprint),
+            ];
+
+            if ($drift !== []) {
+                return $this->runSelectionLeavingTheGraph($drift, $arguments);
+            }
+        }
 
         if ($graph instanceof Graph) {
             $graph = $this->reconcileFingerprint($graph, $fingerprint);
@@ -1006,6 +1031,13 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
             $this->state->write(self::KEY_COVERAGE_MARKER, '');
         }
 
+        if (! $graph instanceof Graph && $this->scoped) {
+            $this->requestWorkerResults();
+            $this->emitScopedRecordSkipped();
+
+            return $arguments;
+        }
+
         if (! $graph instanceof Graph && $this->piggybackCoverage) {
             $this->emitCoverageScopedRecordSkipped();
 
@@ -1047,7 +1079,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
             $this->output->writeln(sprintf('  <fg=gray>%s</>', $path));
         }
 
-        $this->renderChild('Running the full suite, and recording nothing — git reports no change there, so no result could stand behind a replay.');
+        $this->renderChild($this->runningScope().', and recording nothing — git reports no change there, so no result could stand behind a replay.');
         $this->renderChild('Move what the project loads into the repository to let TIA select tests again.');
 
         return true;
@@ -1065,7 +1097,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
 
         if ($dirty === null) {
             $this->renderBadge('WARN', 'Git could not read the working tree of the code this project loads from outside its root.');
-            $this->renderChild('Running the full suite, and recording nothing.');
+            $this->renderChild($this->runningScope().', and recording nothing.');
 
             return true;
         }
@@ -1080,7 +1112,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
             $this->output->writeln(sprintf('  <fg=gray>%s</>', $file));
         }
 
-        $this->renderChild('Running the full suite, and recording nothing — git stops reporting such an edit once it is undone.');
+        $this->renderChild($this->runningScope().', and recording nothing — git stops reporting such an edit once it is undone.');
         $this->renderChild('Commit what you changed there to let a run leave a baseline behind.');
 
         return true;
@@ -1218,7 +1250,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
             return $arguments;
         }
 
-        $recorder->activate();
+        $recorder->activate($this->configuration);
         $this->recordingActive = true;
 
         return $arguments;
@@ -1290,7 +1322,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
             return $arguments;
         }
 
-        $recorder->activate();
+        $recorder->activate($this->configuration);
         $this->recordingActive = true;
 
         return $arguments;
@@ -1346,6 +1378,13 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
 
             $this->requestWorkerResults();
 
+            if ($this->scoped) {
+                $this->renderChild('Running the selected tests directly — the dependency graph only reaches files under the project root.');
+                $this->renderChild('Run a plain --tia run to record a fresh dependency graph.');
+
+                return $arguments;
+            }
+
             $this->renderChild('Running the full suite — the dependency graph only reaches files under the project root.');
 
             if ($this->piggybackCoverage) {
@@ -1375,7 +1414,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
             $this->requestWorkerResults();
 
             $this->renderBadge('WARN', 'Detected PHP source changes but no coverage driver is available.');
-            $this->renderChild('Running the full suite to avoid using a stale dependency graph.');
+            $this->renderChild($this->runningScope().' to avoid using a stale dependency graph.');
             $this->renderChild('Install / enable pcov or xdebug (mode: coverage) so edges can be safely refreshed after PHP refactors.');
 
             return $arguments;
@@ -1403,7 +1442,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
         $this->reportAffectedSummary($changed, $affectedFromChanges, $rerunFromCache, $affected, $outsideProject);
 
         $affectedSet = array_fill_keys($affected, true);
-        $canRefreshReplayEdges = $coverageAvailable;
+        $canRefreshReplayEdges = $coverageAvailable && ! $this->scoped;
 
         $this->replayRan = true;
         $this->replayGraph = $graph;
@@ -1428,7 +1467,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
                 if ($this->piggybackCoverage) {
                     $this->recorder->activateLinkTracking();
                 } else {
-                    $this->recorder->activate();
+                    $this->recorder->activate($this->configuration);
                 }
 
                 $this->recordingActive = true;
@@ -1570,7 +1609,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
         $this->writesSuppressed = true;
 
         $this->renderPhpChangesOutsideProject($uncommittedPhpChanges);
-        $this->renderChild('Running the full suite, and recording nothing — the project may load that code, and git stops reporting an uncommitted edit once it is undone.');
+        $this->renderChild($this->runningScope().', and recording nothing — the project may load that code, and git stops reporting an uncommitted edit once it is undone.');
         $this->renderChild('Commit what you changed there to let a run leave a baseline behind.');
     }
 
@@ -1593,6 +1632,13 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
         }
 
         $this->requestWorkerResults();
+
+        if ($this->scoped) {
+            $this->renderChild('Running the selected tests directly — the project may load that code, and a partial run cannot refresh the dependency graph.');
+            $this->renderChild('Run a plain --tia run to record a fresh dependency graph.');
+
+            return $arguments;
+        }
 
         if ($this->piggybackCoverage) {
             $this->renderChild('Running the full suite — the project may load that code, and a coverage run cannot refresh the dependency graph.');
@@ -1688,7 +1734,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
         }
 
         if (! $this->piggybackCoverage && ! in_array('--no-coverage', $arguments, true)) {
-            $arguments[] = '--no-coverage';
+            $arguments = $this->pushArgument('--no-coverage', $arguments);
         }
 
         if (Parallel::isEnabled()) {
@@ -1716,7 +1762,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
             return $arguments;
         }
 
-        $recorder->activate();
+        $recorder->activate($this->configuration);
         $this->recordingActive = true;
 
         if ($this->driftLabel !== null || $this->freshGraphReason !== null) {
@@ -1733,7 +1779,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
 
     private function canRebuildGraph(): bool
     {
-        return ! $this->piggybackCoverage && $this->recorder->driverAvailable();
+        return ! $this->scoped && ! $this->piggybackCoverage && $this->recorder->driverAvailable();
     }
 
     private function renderFreshGraph(): void
@@ -1772,6 +1818,53 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
 
         $this->renderChild('Running in TIA mode, however TIA is skipped as an active coverage report narrows the edges it could record.');
         $this->renderChild('Record the baseline with a plain --tia run first; coverage runs then reuse it.');
+    }
+
+    /**
+     * @param  array<int, string>  $arguments
+     * @return array<int, string>
+     */
+    private function runSelectionDirectly(array $arguments): array
+    {
+        $this->requestWorkerResults();
+
+        if ($this->announcesPartialRun) {
+            $this->output->writeln('');
+            $this->renderChild('TIA does not apply to partial runs — running the selected tests directly.');
+        }
+
+        return $arguments;
+    }
+
+    /**
+     * @param  list<string>  $drift
+     * @param  array<int, string>  $arguments
+     * @return array<int, string>
+     */
+    private function runSelectionLeavingTheGraph(array $drift, array $arguments): array
+    {
+        $this->writesSuppressed = true;
+
+        $this->renderBadge('WARN', sprintf(
+            'The graph was recorded in a different environment (%s).',
+            implode(', ', $drift),
+        ));
+        $this->renderChild('Running the selected tests directly, and recording nothing — a plain --tia run records the graph again.');
+
+        return $arguments;
+    }
+
+    private function runningScope(): string
+    {
+        return $this->scoped ? 'Running the selected tests directly' : 'Running the full suite';
+    }
+
+    private function emitScopedRecordSkipped(): void
+    {
+        $this->output->writeln('');
+
+        $this->renderChild('Running the selected tests directly, as a partial run cannot record the dependency graph of the whole suite.');
+        $this->renderChild('Record the baseline with a plain --tia run first; partial runs then replay it.');
     }
 
     private function emitMutationScopedRecordSkipped(): void
