@@ -1,6 +1,7 @@
 <?php
 
 use Pest\Exceptions\InvalidOption;
+use Pest\Plugins\Parallel\Support\SlowestFirst;
 use Pest\Plugins\Shard;
 use Pest\Subscribers\EnsureShardTimingsAreCollected;
 use Pest\Support\Arr;
@@ -960,5 +961,97 @@ describe('units', function (): void {
         } finally {
             @unlink($path);
         }
+    });
+
+    it('gives the time of each test class to the parallel runner, splits a bundled unit between its classes, and adds the shares of a class in several units', function (): void {
+        $shard = new Shard(new BufferedOutput);
+        $reflection = new ReflectionClass($shard);
+
+        Shard::useTimingsFile('parallel-fixture.json');
+
+        $path = $reflection->getMethod('shardsPath')->invoke($shard);
+
+        try {
+            file_put_contents($path, json_encode([
+                'units' => [
+                    'Tests\\Unit\\FooTest' => ['time' => 3.0, 'tests' => ['Tests\\Unit\\FooTest']],
+                    'app/Bundle.php' => ['time' => 4.0, 'tests' => ['Tests\\Unit\\BarTest', 'Tests\\Unit\\BazTest']],
+                    'app/Empty.php' => ['time' => 1.0, 'tests' => []],
+                    'app/Shared.php' => ['time' => 6.0, 'tests' => ['Tests\\Unit\\FooTest', 'Tests\\Unit\\BazTest']],
+                ],
+                'metadata' => ['source' => 'fixture'],
+            ]));
+
+            expect($shard->timingsByClass())->toBe([
+                'Tests\\Unit\\FooTest' => 6.0,
+                'Tests\\Unit\\BarTest' => 2.0,
+                'Tests\\Unit\\BazTest' => 5.0,
+            ])->and(Shard::metadata())->toBeEmpty();
+        } finally {
+            @unlink($path);
+        }
+    });
+
+    it('gives no timings to the parallel runner when the shards file is missing or corrupt', function (): void {
+        $shard = new Shard(new BufferedOutput);
+        $reflection = new ReflectionClass($shard);
+
+        Shard::useTimingsFile('parallel-corrupt-fixture.json');
+
+        $path = $reflection->getMethod('shardsPath')->invoke($shard);
+
+        expect($shard->timingsByClass())->toBeEmpty();
+
+        try {
+            file_put_contents($path, '{not json');
+
+            expect($shard->timingsByClass())->toBeEmpty();
+        } finally {
+            @unlink($path);
+        }
+    });
+
+    it('keeps the suite order when the shards file names a numeric test class', function (): void {
+        $shard = new Shard(new BufferedOutput);
+
+        Shard::useTimingsFile('parallel-numeric-class-fixture.json');
+
+        $path = new ReflectionClass($shard)->getMethod('shardsPath')->invoke($shard);
+
+        try {
+            file_put_contents($path, json_encode(['timings' => ['123' => 1.0]]));
+
+            $groups = [['/a/FirstTest.php'], ['/b/SecondTest.php']];
+
+            expect(SlowestFirst::fromClassTimings($shard->timingsByClass())->order($groups))->toBe($groups);
+        } finally {
+            @unlink($path);
+        }
+    });
+
+    it('gives no timings and raises no notice when the shards path is a directory', function (): void {
+        $shard = new Shard(new BufferedOutput);
+
+        Shard::useTimingsFile('parallel-directory-fixture.json');
+
+        $path = new ReflectionClass($shard)->getMethod('shardsPath')->invoke($shard);
+        $notices = [];
+
+        mkdir($path);
+        set_error_handler(function (int $level, string $message) use (&$notices): bool {
+            $notices[] = $message;
+
+            return true;
+        });
+
+        try {
+            $timings = $shard->timingsByClass();
+        } finally {
+            restore_error_handler();
+            rmdir($path);
+        }
+
+        expect($timings)->toBeEmpty()
+            ->and($notices)->toBeEmpty();
     });
 });
