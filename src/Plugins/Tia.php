@@ -974,6 +974,17 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
 
         $graph = ($forceRebuild || $this->forceRefetch) ? null : $this->loadGraph($projectRoot);
 
+        if ($graph instanceof Graph && $this->scoped) {
+            $drift = [
+                ...Fingerprint::structuralDrift($graph->fingerprint(), $fingerprint),
+                ...Fingerprint::environmentalDrift($graph->fingerprint(), $fingerprint),
+            ];
+
+            if ($drift !== []) {
+                return $this->runSelectionLeavingTheGraph($drift, $arguments);
+            }
+        }
+
         if ($graph instanceof Graph) {
             $graph = $this->reconcileFingerprint($graph, $fingerprint);
         }
@@ -1821,6 +1832,24 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
             $this->output->writeln('');
             $this->renderChild('TIA does not apply to partial runs — running the selected tests directly.');
         }
+
+        return $arguments;
+    }
+
+    /**
+     * @param  list<string>  $drift
+     * @param  array<int, string>  $arguments
+     * @return array<int, string>
+     */
+    private function runSelectionLeavingTheGraph(array $drift, array $arguments): array
+    {
+        $this->writesSuppressed = true;
+
+        $this->renderBadge('WARN', sprintf(
+            'The graph was recorded in a different environment (%s).',
+            implode(', ', $drift),
+        ));
+        $this->renderChild('Running the selected tests directly, and recording nothing — a plain --tia run records the graph again.');
 
         return $arguments;
     }

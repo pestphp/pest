@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Pest\Plugins\Tia;
 use Tests\Fixtures\Tia\Project;
 
 afterEach(function (): void {
@@ -140,4 +141,29 @@ test('a partial run in a repository a complete run refuses runs its selection di
         return $project;
     }],
     'no git' => [fn (): Project => Project::withoutGit()],
+])->skipOnWindows();
+
+test('a partial run leaves a graph recorded in a different environment alone', function (string $section, string $key, string $value): void {
+    $project = Project::make('master');
+    $project->seed('master');
+    $project->mutateGraph(function (array $graph) use ($section, $key, $value): array {
+        $graph['fingerprint'][$section][$key] = $value;
+
+        return $graph;
+    });
+    file_put_contents($project->graphDir().'/'.Tia::KEY_COVERAGE_CACHE, 'cached coverage');
+    $project->snapshot();
+
+    $result = $project->pest('--tia', '--filter=adds two numbers');
+    $delta = $project->delta();
+
+    expect($result->exitCode)->toBe(0, $result->describe())
+        ->and($result->output)->toContain('The graph was recorded in a different environment ('.$key.')')
+        ->and($result->tally())->toContain('1 passed')
+        ->and($result->replayed())->toBe(0, $result->describe())
+        ->and($delta->isHardSuppressed())->toBeTrue($delta->summary())
+        ->and($project->graphDir().'/'.Tia::KEY_COVERAGE_CACHE)->toBeFile();
+})->with([
+    'another PHP minor version' => ['environmental', 'php_minor', '7.4'],
+    'another lockfile' => ['structural', 'composer_lock', 'a-lockfile-this-project-never-had'],
 ])->skipOnWindows();
