@@ -362,6 +362,7 @@
   ✓ it catch exceptions
   ✓ it catch exceptions and messages
   ✓ it catch exceptions, messages and code
+  ✓ it catch exceptions by interface
   ✓ it can just define the message
   ✓ it can just define the code
   ✓ it not catch exceptions if given condition is false
@@ -1201,8 +1202,11 @@
   ✓ failures 6
   ✓ failures 7
   ✓ failures 8
+  ✓ failures 9
+  ✓ failures 10
   ✓ failures with custom message
   ✓ not failures
+  ✓ not failures with interface
   ✓ closure missing parameter
   ✓ closure missing type-hint
   ✓ it can handle a non-defined exception
@@ -2044,6 +2048,8 @@
   ✓ it keeps an empty include path entry empty
   ✓ it keeps the fingerprint of a relative bootstrap when the working directory changes during the run
   ✓ it tells an include path through a symlink to a directory with a separator in its name apart from two include paths
+  ✓ it builds the source scope from the coverage filter and the source of the configuration
+  ✓ it gives no source scope when the configuration cannot be read
 
    PASS  Tests\Unit\Plugins\Tia\ContentHash
   ✓ of() → it returns false when file does not exist
@@ -2304,11 +2310,12 @@
   ✓ withoutReadCapture() → it keeps the explicit links when called without globs
   ✓ withoutReadCapture() → it leaves a wrapper already registered for file:// untouched when called without globs
 
-   PASS  Tests\Unit\Plugins\Tia\Recorder
+   WARN  Tests\Unit\Plugins\Tia\Recorder
   ✓ activateLinkTracking() → it tracks tables without a coverage driver
   ✓ activateLinkTracking() → it tracks inertia components without a coverage driver
   ✓ activateLinkTracking() → it tracks linked sources across consecutive tests
   ✓ activateLinkTracking() → it records nothing while inactive
+  - activate() → it keeps xdebug from tracing the vendor directory of the project → Xdebug is not installed.
   ✓ recordOnly() → it records only the test files it accepts
   ✓ recordOnly() → it records each test file again after a reset
 
@@ -2321,6 +2328,13 @@
   ✓ contains() → it excludes only the files matching the suffix of an excluded directory
   ✓ contains() → it excludes only the files matching the prefix of an excluded directory
   ✓ contains() → it excludes every file of an excluded directory without a prefix or suffix
+  ✓ coverageExcludePaths() → it excludes each noise directory of the project that the scope rejects
+  ✓ coverageExcludePaths() → it keeps a noise directory that holds an included directory
+  ✓ coverageExcludePaths() → it keeps a noise directory below an included directory
+  ✓ coverageExcludePaths() → it keeps a noise directory whose name an included directory shares in another case
+  ✓ coverageExcludePaths() → it keeps a noise directory that has a sibling with the same name in another case
+  ✓ coverageExcludePaths() → it keeps each noise directory when an included directory is the project root in another case
+  ✓ coverageExcludePaths() → it keeps a linked noise directory whose target has a sibling with the same name in another case
 
    WARN  Tests\Unit\Plugins\Tia\StaleCoverageLines
   - a remeasured file drops line numbers that the current file no longer has → Coverage is not available
@@ -2884,4 +2898,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 44 skipped, 2138 passed (4706 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 45 skipped, 2151 passed (4730 assertions)

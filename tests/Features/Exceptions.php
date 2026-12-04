@@ -16,6 +16,10 @@ it('catch exceptions, messages and code', function (): void {
     throw new Exception('Something bad happened', 1);
 })->throws(Exception::class, 'Something bad happened', 1);
 
+it('catch exceptions by interface', function (): void {
+    throw new Exception('Something bad happened');
+})->throws(Throwable::class, 'Something bad happened');
+
 it('can just define the message', function (): void {
     throw new Exception('Something bad happened');
 })->throws('Something bad happened');
