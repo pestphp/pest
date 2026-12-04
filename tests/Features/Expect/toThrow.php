@@ -105,6 +105,12 @@ test('not failures', function (): void {
     })->not->toThrow(RuntimeException::class);
 })->throws(ExpectationFailedException::class);
 
+test('not failures with interface', function (): void {
+    expect(function (): void {
+        throw new RuntimeException;
+    })->not->toThrow(Throwable::class);
+})->throws(ExpectationFailedException::class);
+
 test('closure missing parameter', function (): void {
     expect(function (): void {})->toThrow(function (): void {});
 })->throws(InvalidArgumentException::class, 'The given closure must have a single parameter type-hinted as the class string.');

@@ -1206,6 +1206,7 @@
   ✓ failures 10
   ✓ failures with custom message
   ✓ not failures
+  ✓ not failures with interface
   ✓ closure missing parameter
   ✓ closure missing type-hint
   ✓ it can handle a non-defined exception
@@ -2885,4 +2886,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 44 skipped, 2139 passed (4715 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 44 skipped, 2140 passed (4717 assertions)
