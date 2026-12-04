@@ -79,3 +79,15 @@ it('disable decorating printer when colors is set to never', function () use ($s
     $output = $process->getOutput();
     expect($output)->toContain($snapshot('disable-decorating-printer'));
 })->skipOnWindows();
+
+test('allows to run a single test after the option separator', function (): void {
+    $process = new Process(
+        ['php', 'bin/pest', '--', 'tests/Fixtures/ExampleTest.php'],
+        dirname(__DIR__, 2),
+        ['COLLISION_PRINTER' => 'DefaultPrinter', 'COLLISION_IGNORE_DURATION' => 'true', 'PAO_DISABLE' => '1'],
+    );
+
+    $process->run();
+
+    expect(removeAnsiEscapeSequences($process->getOutput()))->toContain('Tests:    1 passed (1 assertions)');
+})->skipOnWindows();

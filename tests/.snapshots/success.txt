@@ -1893,6 +1893,9 @@
   ✓ popArgument preserves duplicate values when removing a missing argument
   ✓ popArgument preserves duplicate values when removing an existing argument
 
+   PASS  Tests\Unit\Plugins\Concerns\PushArgument
+  ✓ pushArgument inserts before the option separator when the keys have gaps
+
    PASS  Tests\Unit\Plugins\Environment
   ✓ environment is set to CI when --ci option is used
   ✓ environment is set to Local when --ci option is not used
@@ -2751,6 +2754,7 @@
   ✓ parallel does not record the test run history when asked not to with ('--do-not-record-test-run-history')
   ✓ parallel group-filtered run is not considered empty when a worker ends on a fully filtered file
   ✓ parallel group-filtered run still fails when the selection matches no tests
+  ✓ parallel accepts a path after the option separator
 
    PASS  Tests\Visual\ParallelIncludePath
   ✓ parallel resolves requires through the include path with dataset "value in the same argument"
@@ -2861,6 +2865,7 @@
   ✓ an empty shard runs no tests with dataset "parallel with fail-on-empty-test-suite"
   ✓ an empty shard lists no tests
   ✓ a non-empty shard runs its assigned test
+  ✓ shard accepts a path after the option separator
 
    PASS  Tests\Visual\SingleTestOrDirectory
   ✓ allows to run a single test
@@ -2869,6 +2874,7 @@
   ✓ keeps namespace filters unchanged
   ✓ converts a namespace after the retry flag
   ✓ it disable decorating printer when colors is set to never
+  ✓ allows to run a single test after the option separator
 
    WARN  Tests\Visual\Success
   - visual snapshot of test suite on success
@@ -2898,4 +2904,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 45 skipped, 2151 passed (4730 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 45 skipped, 2155 passed (4735 assertions)

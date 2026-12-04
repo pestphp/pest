@@ -21,7 +21,7 @@ test('parallel', function () use ($run): void {
     $output = implode("\n", array_slice(explode("\n", (string) $output), -10));
     $profileOutput = $run('tests/Fixtures/Suites/SuccessOnly.php', '--profile');
 
-    $expected = '2 deprecated, 4 warnings, 5 incomplete, 3 notices, 40 todos, 37 skipped, 2004 passed (4168 assertions)';
+    $expected = '2 deprecated, 4 warnings, 5 incomplete, 3 notices, 40 todos, 37 skipped, 2005 passed (4169 assertions)';
 
     expect($output)
         ->toContain("Tests:    {$expected}")
@@ -161,4 +161,10 @@ test('parallel group-filtered run still fails when the selection matches no test
 
     expect(removeAnsiEscapeSequences($process->getOutput()))->toContain('No tests found.')
         ->and($process->getExitCode())->toBe(1);
+})->skipOnWindows();
+
+test('parallel accepts a path after the option separator', function () use ($run): void {
+    expect($run('--', 'tests/Fixtures/ExampleTest.php'))
+        ->toContain('Tests:    1 passed (1 assertions)')
+        ->toContain('Parallel: 3 processes');
 })->skipOnWindows();

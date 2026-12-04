@@ -47,3 +47,15 @@ test('a non-empty shard runs its assigned test', function (): void {
     expect($process->getExitCode())->toBe(0)
         ->and($process->getOutput())->toContain('1 passed', '1 of 2 — 1 file ran, out of 1.');
 });
+
+test('shard accepts a path after the option separator', function (): void {
+    $process = new Process(
+        ['php', 'bin/pest', '--shard=1/2', '--', 'tests/Fixtures/ExampleTest.php'],
+        dirname(__DIR__, 2),
+        ['COLLISION_PRINTER' => 'DefaultPrinter', 'COLLISION_IGNORE_DURATION' => 'true', 'PAO_DISABLE' => '1'],
+    );
+
+    $process->run();
+
+    expect(removeAnsiEscapeSequences($process->getOutput()))->toContain('Tests:    1 passed (1 assertions)');
+})->skipOnWindows();
