@@ -2309,6 +2309,8 @@
   ✓ activateLinkTracking() → it tracks inertia components without a coverage driver
   ✓ activateLinkTracking() → it tracks linked sources across consecutive tests
   ✓ activateLinkTracking() → it records nothing while inactive
+  ✓ recordOnly() → it records only the test files it accepts
+  ✓ recordOnly() → it records each test file again after a reset
 
    PASS  Tests\Unit\Plugins\Tia\ResultKey
   ✓ it keys a result per dataset row rather than per method
@@ -2882,4 +2884,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 44 skipped, 2136 passed (4703 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 44 skipped, 2138 passed (4706 assertions)
