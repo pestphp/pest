@@ -6,7 +6,7 @@ namespace Pest;
 
 function version(): string
 {
-    return '5.3.7';
+    return '5.4.0';
 }
 
 function testDirectory(string $file = ''): string
