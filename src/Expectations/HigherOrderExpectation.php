@@ -82,7 +82,7 @@ final class HigherOrderExpectation
     }
 
     /**
-     * @return self<TOriginalValue, array<string|int, mixed>|bool>
+     * @return self<TOriginalValue, array<int|string, mixed>|bool|float|int|string|null>
      */
     public function json(): self
     {
