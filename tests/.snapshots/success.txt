@@ -1204,7 +1204,9 @@
   ✓ failures 8
   ✓ failures 9
   ✓ failures 10
+  ✓ failures 11
   ✓ failures with custom message
+  ✓ failures with custom message when nothing is thrown
   ✓ not failures
   ✓ not failures with interface
   ✓ closure missing parameter
@@ -2918,4 +2920,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 45 skipped, 2169 passed (4762 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 45 skipped, 2171 passed (4768 assertions)
