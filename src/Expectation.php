@@ -80,7 +80,7 @@ final class Expectation
     }
 
     /**
-     * @return self<array<int|string, mixed>|bool>
+     * @return self<array<int|string, mixed>|bool|float|int|string|null>
      */
     public function json(): Expectation
     {
@@ -90,7 +90,7 @@ final class Expectation
 
         $this->toBeJson();
 
-        /** @var array<int|string, mixed>|bool $value */
+        /** @var array<int|string, mixed>|bool|float|int|string|null $value */
         $value = json_decode($this->value, true, 512, JSON_THROW_ON_ERROR);
 
         return $this->and($value);
