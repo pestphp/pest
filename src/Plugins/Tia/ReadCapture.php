@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Pest\Plugins\Tia;
 
 use Closure;
+use RuntimeException;
 
 /**
  * @internal
@@ -303,6 +304,8 @@ final class ReadCapture
 
             try {
                 return ($flags & STREAM_URL_STAT_LINK) !== 0 ? lstat($path) : stat($path);
+            } catch (RuntimeException) {
+                return false;
             } finally {
                 restore_error_handler();
             }

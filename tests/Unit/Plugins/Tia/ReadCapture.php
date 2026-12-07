@@ -389,6 +389,54 @@ describe('the file wrapper', function (): void {
         'a link to an existing file' => [true, true],
         'a dangling link' => [false, false],
     ])->skipOnWindows();
+
+    it('answers SplFileInfo probes as plain PHP does while a test records', function (bool $dangling): void {
+        $directory = sys_get_temp_dir().DIRECTORY_SEPARATOR.'pest-read-capture-'.bin2hex(random_bytes(8));
+        mkdir($directory);
+
+        $path = $directory.'/entry.txt';
+
+        if ($dangling) {
+            symlink($directory.'/missing.txt', $path);
+        }
+
+        $probe = function () use ($path): array {
+            clearstatcache();
+
+            $file = new SplFileInfo($path);
+            $results = ['isDir' => $file->isDir(), 'isFile' => $file->isFile(), 'isLink' => $file->isLink()];
+
+            try {
+                $results['getMTime'] = $file->getMTime();
+            } catch (RuntimeException $exception) {
+                $results['getMTime'] = $exception::class.': '.$exception->getMessage();
+            }
+
+            return $results;
+        };
+
+        $captured = [];
+
+        try {
+            $plain = $probe();
+
+            tiaReadCaptureLinks(function () use ($probe, &$captured): void {
+                $captured = $probe();
+            });
+        } finally {
+            if ($dangling) {
+                unlink($path);
+            }
+
+            rmdir($directory);
+        }
+
+        expect($plain['isDir'])->toBeFalse()
+            ->and($captured)->toBe($plain);
+    })->with([
+        'a dangling link' => [true],
+        'a missing path' => [false],
+    ])->skipOnWindows();
 });
 
 describe('a wrapper already registered for file://', function (): void {
