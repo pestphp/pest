@@ -18,7 +18,7 @@ it('does not write a TIA graph on a plain run', function (): void {
 
     try {
         $process = new Process(
-            ['php', 'bin/pest', '--configuration', 'tests/Fixtures/Suites/CoversNothing.xml'],
+            [PHP_BINARY, 'bin/pest', '--colors=never', 'tests/Fixtures/Suites/SuccessOnly.php'],
             $projectRoot,
             [
                 'COLLISION_PRINTER' => 'DefaultPrinter',
@@ -30,6 +30,8 @@ it('does not write a TIA graph on a plain run', function (): void {
         );
 
         $process->run();
+
+        expect($process->getExitCode())->toBe(0);
 
         $written = [];
 
