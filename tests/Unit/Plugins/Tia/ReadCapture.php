@@ -9,6 +9,7 @@ use Pest\Plugins\Tia\WatchPatterns;
 use Pest\Support\Container;
 use Tests\Fixtures\Tia\CallForwardingFileWrapper;
 use Tests\Fixtures\Tia\LoggingFileWrapper;
+use Tests\Fixtures\Tia\ThrowingStatFileWrapper;
 
 /**
  * @return array<int, string>
@@ -517,6 +518,49 @@ describe('a __call wrapper already registered for file://', function (): void {
             'include' => 1,
             'scandir' => true,
         ])->and($links)->toBe([$source]);
+    });
+});
+
+describe('a wrapper already registered for file:// that throws from url_stat', function (): void {
+    beforeEach(function (): void {
+        ThrowingStatFileWrapper::enable();
+    });
+
+    afterEach(function (): void {
+        ThrowingStatFileWrapper::disable();
+    });
+
+    it('lets its exception through while a test records', function (): void {
+        $probe = function (): array {
+            $results = [];
+
+            foreach ([
+                'file_exists' => fn (): bool => file_exists(ThrowingStatFileWrapper::BLOCKED),
+                'is_link' => fn (): bool => is_link(ThrowingStatFileWrapper::BLOCKED),
+                'stat' => fn (): array|false => stat(ThrowingStatFileWrapper::BLOCKED),
+                'SplFileInfo::isDir' => fn (): bool => new SplFileInfo(ThrowingStatFileWrapper::BLOCKED)->isDir(),
+            ] as $name => $call) {
+                clearstatcache();
+
+                try {
+                    $results[$name] = $call();
+                } catch (RuntimeException $exception) {
+                    $results[$name] = $exception::class.': '.$exception->getMessage();
+                }
+            }
+
+            return $results;
+        };
+
+        $plain = $probe();
+        $captured = [];
+
+        tiaReadCaptureLinks(function () use ($probe, &$captured): void {
+            $captured = $probe();
+        });
+
+        expect($plain['file_exists'])->toBe('RuntimeException: Blocked by the wrapper.')
+            ->and($captured)->toBe($plain);
     });
 });
 
