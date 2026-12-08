@@ -11,6 +11,13 @@ test('pass', function (): void {
         ->and('AbcDef')->not->toBeCamelCase();
 });
 
+test('pass with digits', function (): void {
+    expect('addressLine1')->toBeCamelCase()
+        ->and('sha256Hash')->toBeCamelCase()
+        ->and('1stLine')->not->toBeCamelCase()
+        ->and('line_1')->not->toBeCamelCase();
+});
+
 test('failures', function (): void {
     expect('Abc')->toBeCamelCase();
 })->throws(ExpectationFailedException::class);
