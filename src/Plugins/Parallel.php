@@ -26,9 +26,11 @@ final class Parallel implements HandlesArguments
     private const string GLOBAL_PREFIX = 'PEST_PARALLEL_GLOBAL_';
 
     private const array HANDLERS = [
+        Parallel\Handlers\IncludePath::class,
         Parallel\Handlers\Parallel::class,
         Parallel\Handlers\Pest::class,
         Parallel\Handlers\Laravel::class,
+        Parallel\Handlers\StopOn::class,
     ];
 
     /**
@@ -77,9 +79,6 @@ final class Parallel implements HandlesArguments
         return null;
     }
 
-    /**
-     * {@inheritdoc}
-     */
     public function handleArguments(array $arguments): array
     {
         if ($this->hasArgumentsThatWouldBeFasterWithoutParallel()) {
@@ -148,6 +147,9 @@ final class Parallel implements HandlesArguments
         $command->setName('Pest');
         $command->setVersion(version());
 
+        Parallel\Handlers\StopOn::configureOptions($command->find('paratest')->getDefinition());
+        Parallel\Handlers\IncludePath::configureOptions($command->find('paratest')->getDefinition());
+
         return $command;
     }
 
@@ -177,7 +179,7 @@ final class Parallel implements HandlesArguments
     {
         $argv = new ArgvInput;
         if ($argv->hasParameterOption('--teamcity')) {
-            $arguments[] = '--teamcity';
+            $arguments = $this->pushArgument('--teamcity', $arguments);
         }
 
         return $arguments;

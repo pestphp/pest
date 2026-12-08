@@ -4,16 +4,17 @@ declare(strict_types=1);
 
 namespace Pest\Plugins\Tia;
 
+use Pest\Exceptions\GitTimedOut;
 use Pest\Plugins\Tia\Contracts\Lockfile;
+use Pest\Support\Git;
 use Symfony\Component\Process\Exception\ExceptionInterface as ProcessException;
-use Symfony\Component\Process\Process;
 
 /**
  * @internal
  */
 final readonly class Fingerprint
 {
-    private const int SCHEMA_VERSION = 18;
+    private const int SCHEMA_VERSION = 19;
 
     /**
      * @var array<int, class-string<Lockfile>>
@@ -23,28 +24,62 @@ final readonly class Fingerprint
     ];
 
     /**
+     * @param  array<int, string>  $arguments
      * @return array{
      *     structural: array<string, int|string|null>,
      *     environmental: array<string, int|string|null>,
      * }
      */
-    public static function compute(string $projectRoot): array
+    public static function compute(string $projectRoot, ?ConfigurationFile $configuration = null, array $arguments = []): array
     {
+        $configuration ??= ConfigurationFile::projectDefault();
+
+        $structural = [
+            'schema' => self::SCHEMA_VERSION,
+            'composer_lock' => self::composerLockHash($projectRoot),
+            'phpunit_configuration' => $configuration->fingerprint($projectRoot),
+            'vite_config' => self::viteConfigHash($projectRoot),
+            'package_lock' => self::packageLockHash($projectRoot),
+            'js_config' => self::jsConfigHash($projectRoot),
+            ...self::commandLineOverrides($projectRoot, $configuration),
+        ];
+
+        $prefix = self::projectPrefix($projectRoot);
+
+        if ($prefix !== '') {
+            $structural['project_prefix'] = $prefix;
+        }
+
+        $externalRoots = ExternalSources::rootsFor($projectRoot, $arguments);
+
+        if ($externalRoots !== []) {
+            $structural['external_roots'] = hash('xxh128', serialize($externalRoots));
+        }
+
+        $includePaths = ExternalSources::includePaths($projectRoot, $arguments);
+
+        if ($includePaths !== []) {
+            $structural['include_path'] = hash('xxh128', serialize($includePaths));
+        }
+
         return [
-            'structural' => [
-                'schema' => self::SCHEMA_VERSION,
-                'composer_lock' => self::composerLockHash($projectRoot),
-                'phpunit_xml' => self::trackedHash($projectRoot, 'phpunit.xml'),
-                'phpunit_xml_dist' => self::trackedHash($projectRoot, 'phpunit.xml.dist'),
-                'vite_config' => self::viteConfigHash($projectRoot),
-                'package_lock' => self::packageLockHash($projectRoot),
-                'js_config' => self::jsConfigHash($projectRoot),
-            ],
+            'structural' => $structural,
             'environmental' => [
                 'php_minor' => PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION,
 
             ],
         ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function commandLineOverrides(string $projectRoot, ConfigurationFile $configuration): array
+    {
+        return array_filter([
+            'phpunit_bootstrap' => $configuration->bootstrapFingerprint($projectRoot),
+            'phpunit_include_path' => $configuration->includePathFingerprint($projectRoot),
+        ], fn (?string $value): bool => $value !== null);
     }
 
     /**
@@ -276,20 +311,31 @@ final readonly class Fingerprint
             return $cache[$key];
         }
 
-        if (! is_dir($projectRoot.'/.git') && ! is_file($projectRoot.'/.git')) {
+        if (! self::isGitRepository($projectRoot)) {
             return $cache[$key] = true;
         }
-
-        $process = new Process(['git', 'check-ignore', '-q', '--', $relativePath], $projectRoot);
-        $process->setTimeout(5.0);
 
         try {
-            $process->run();
-        } catch (ProcessException) {
+            $result = new Git($projectRoot)->checkIgnore([$relativePath]);
+        } catch (ProcessException|GitTimedOut) {
             return $cache[$key] = true;
         }
 
-        return $cache[$key] = $process->getExitCode() !== 0;
+        return $cache[$key] = $result['exitCode'] !== 0;
+    }
+
+    private static function projectPrefix(string $projectRoot): string
+    {
+        static $cache = [];
+
+        return $cache[$projectRoot] ??= new Git($projectRoot)->pathPrefix();
+    }
+
+    private static function isGitRepository(string $projectRoot): bool
+    {
+        static $cache = [];
+
+        return $cache[$projectRoot] ??= new Git($projectRoot)->isRepository();
     }
 
     private static function contentHashOrNull(string $path): ?string

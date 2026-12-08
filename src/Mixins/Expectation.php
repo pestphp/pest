@@ -847,7 +847,7 @@ final class Expectation
                 return $this;
             }
 
-            if (! class_exists($exception)) {
+            if (! class_exists($exception) && ! interface_exists($exception)) {
                 if ($e instanceof Error && "Class \"$exception\" not found" === $e->getMessage()) {
                     Assert::assertTrue(true);
 
@@ -872,11 +872,15 @@ final class Expectation
 
         Assert::assertTrue(true);
 
-        if (! $exception instanceof Throwable && ! class_exists($exception)) {
-            throw new ExpectationFailedException("Exception with message [$exception] not thrown.");
+        if ($exception instanceof Throwable) {
+            $failure = 'Exception ['.$exception::class.'] not thrown.';
+        } elseif (! class_exists($exception) && ! interface_exists($exception)) {
+            $failure = "Exception with message [$exception] not thrown.";
+        } else {
+            $failure = "Exception [$exception] not thrown.";
         }
 
-        throw new ExpectationFailedException("Exception [$exception] not thrown.");
+        throw new ExpectationFailedException($message === '' ? $failure : $message."\n".$failure);
     }
 
     private function export(mixed $value): string

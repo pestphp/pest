@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Pest\Plugins\Tia;
 
 use PHPUnit\TextUI\Configuration\Registry;
+use PHPUnit\TextUI\Configuration\Source;
 use Throwable;
 
 /**
@@ -34,8 +35,16 @@ final class SourceScope
     ];
 
     /**
+     * @return list<string>
+     */
+    public static function noiseDirectories(): array
+    {
+        return [...self::TOP_LEVEL_NOISE, ...self::NESTED_NOISE];
+    }
+
+    /**
      * @param  list<string>  $includes  Absolute, normalised directory paths.
-     * @param  list<string>  $excludes  Absolute, normalised directory paths.
+     * @param  list<array{path: string, prefix: string, suffix: string}>  $excludes  Absolute, normalised directory paths with the file name prefix and suffix they apply to.
      */
     public function __construct(
         private readonly array $includes,
@@ -44,30 +53,51 @@ final class SourceScope
 
     public static function fromProjectRoot(string $projectRoot): self
     {
-        $phpunitIncludes = [];
-        $phpunitExcludes = [];
-
         try {
             $source = Registry::get()->source();
-
-            foreach ($source->includeDirectories() as $dir) {
-                $phpunitIncludes[] = self::normalise($dir->path());
-            }
-
-            foreach ($source->excludeDirectories() as $dir) {
-                $phpunitExcludes[] = self::normalise($dir->path());
-            }
         } catch (Throwable) {
-            //
+            return self::build($projectRoot, [], []);
         }
 
+        return self::fromSource($projectRoot, $source, []);
+    }
+
+    /**
+     * @param  list<string>  $coverageFilter
+     */
+    public static function fromSource(string $projectRoot, Source $source, array $coverageFilter): self
+    {
+        $phpunitIncludes = array_map(self::normalise(...), $coverageFilter);
+        $phpunitExcludes = [];
+
+        foreach ($source->includeDirectories() as $dir) {
+            $phpunitIncludes[] = self::normalise($dir->path());
+        }
+
+        foreach ($source->excludeDirectories() as $dir) {
+            $phpunitExcludes[] = [
+                'path' => self::normalise(@realpath($dir->path()) ?: $dir->path()),
+                'prefix' => $dir->prefix(),
+                'suffix' => $dir->suffix(),
+            ];
+        }
+
+        return self::build($projectRoot, $phpunitIncludes, $phpunitExcludes);
+    }
+
+    /**
+     * @param  list<string>  $phpunitIncludes
+     * @param  list<array{path: string, prefix: string, suffix: string}>  $phpunitExcludes
+     */
+    private static function build(string $projectRoot, array $phpunitIncludes, array $phpunitExcludes): self
+    {
         $rootIncludes = self::topLevelProjectDirs($projectRoot);
 
         $includes = array_values(array_unique([...$phpunitIncludes, ...$rootIncludes]));
-        $excludes = array_values(array_unique([
+        $excludes = [
             ...$phpunitExcludes,
             ...self::nestedNoiseDirs($projectRoot),
-        ]));
+        ];
 
         if ($includes === []) {
             $includes = [self::normalise($projectRoot)];
@@ -100,6 +130,30 @@ final class SourceScope
         return array_values(array_unique($out));
     }
 
+    /**
+     * @return list<string>
+     */
+    public function coverageExcludePaths(string $projectRoot): array
+    {
+        $out = [];
+
+        foreach (self::noiseDirectories() as $relative) {
+            $real = @realpath($projectRoot.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $relative));
+
+            if ($real === false || ! is_dir($real)) {
+                continue;
+            }
+
+            $directory = self::normalise($real);
+
+            if ($this->rejectsEveryFileIn($directory) && ! $this->hasCaseTwin($directory)) {
+                $out[] = $directory.DIRECTORY_SEPARATOR;
+            }
+        }
+
+        return $out;
+    }
+
     public function contains(string $absoluteFile): bool
     {
         if (isset($this->containsCache[$absoluteFile])) {
@@ -111,7 +165,9 @@ final class SourceScope
         $candidate = self::normalise($candidate);
 
         foreach ($this->excludes as $excluded) {
-            if ($this->startsWithDir($candidate, $excluded)) {
+            if ($this->startsWithDir($candidate, $excluded['path'])
+                && str_starts_with(basename($candidate), $excluded['prefix'])
+                && str_ends_with(basename($candidate), $excluded['suffix'])) {
                 return $this->containsCache[$absoluteFile] = false;
             }
         }
@@ -166,7 +222,7 @@ final class SourceScope
     }
 
     /**
-     * @return list<string>
+     * @return list<array{path: string, prefix: string, suffix: string}>
      */
     private static function nestedNoiseDirs(string $projectRoot): array
     {
@@ -174,10 +230,65 @@ final class SourceScope
 
         foreach (self::NESTED_NOISE as $relative) {
             $abs = $projectRoot.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $relative);
-            $out[] = self::normalise(@realpath($abs) ?: $abs);
+            $out[] = ['path' => self::normalise(@realpath($abs) ?: $abs), 'prefix' => '', 'suffix' => ''];
         }
 
         return $out;
+    }
+
+    private function rejectsEveryFileIn(string $directory): bool
+    {
+        foreach ($this->includes as $included) {
+            if ($this->overlapsIgnoringCase($directory, $included) && ! $this->overlaps($directory, $included)) {
+                return false;
+            }
+        }
+
+        foreach ($this->excludes as $excluded) {
+            if ($excluded['prefix'] === '' && $excluded['suffix'] === '' && $this->startsWithDir($directory, $excluded['path'])) {
+                return true;
+            }
+        }
+
+        return array_all($this->includes, fn (string $included): bool => ! $this->overlapsIgnoringCase($directory, $included));
+    }
+
+    private function hasCaseTwin(string $directory): bool
+    {
+        $segments = explode(DIRECTORY_SEPARATOR, $directory);
+        $parent = array_shift($segments).DIRECTORY_SEPARATOR;
+
+        foreach ($segments as $segment) {
+            if ($segment === '') {
+                continue;
+            }
+
+            $entries = @scandir($parent);
+
+            if ($entries === false) {
+                return true;
+            }
+
+            foreach ($entries as $entry) {
+                if ($entry !== $segment && strtolower($entry) === strtolower($segment)) {
+                    return true;
+                }
+            }
+
+            $parent = rtrim($parent, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.$segment;
+        }
+
+        return false;
+    }
+
+    private function overlaps(string $first, string $second): bool
+    {
+        return $this->startsWithDir($first, $second) || $this->startsWithDir($second, $first);
+    }
+
+    private function overlapsIgnoringCase(string $first, string $second): bool
+    {
+        return $this->overlaps(strtolower($first), strtolower($second));
     }
 
     private static function normalise(string $path): string

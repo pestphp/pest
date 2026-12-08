@@ -57,6 +57,16 @@ final class Coverage implements AddsOutput, HandlesArguments
         '--coverage-xml' => true,
     ];
 
+    /**
+     * @var array<string, bool>
+     */
+    private const array OPTIONS = [
+        self::COVERAGE_OPTION => false,
+        self::MIN_OPTION => true,
+        self::EXACTLY_OPTION => true,
+        self::ONLY_COVERED_OPTION => false,
+    ];
+
     public bool $coverage = false;
 
     public bool $compact = false;
@@ -75,14 +85,8 @@ final class Coverage implements AddsOutput, HandlesArguments
 
     private bool $thresholdRunsOnMerge = false;
 
-    public function __construct(private readonly OutputInterface $output)
-    {
-        //
-    }
+    public function __construct(private readonly OutputInterface $output) {}
 
-    /**
-     * {@inheritdoc}
-     */
     public function handleArguments(array $originals): array
     {
         if ($this->hasShardsCoverageFlag($originals)) {
@@ -92,23 +96,7 @@ final class Coverage implements AddsOutput, HandlesArguments
             $this->handleShardsCoverageMerge($originals);
         }
 
-        $arguments = [...[''], ...array_values(array_filter($originals, function (string $original): bool {
-            foreach ([self::COVERAGE_OPTION, self::MIN_OPTION, self::EXACTLY_OPTION, self::ONLY_COVERED_OPTION] as $option) {
-                if ($original === sprintf('--%s', $option)) {
-                    return true;
-                }
-
-                if (Str::startsWith($original, sprintf('--%s=', $option))) {
-                    return true;
-                }
-            }
-
-            return false;
-        }))];
-
-        foreach ($arguments as $argument) {
-            $originals = $this->popArgument($argument, $originals);
-        }
+        [$arguments, $originals] = $this->extractOwnArguments($originals);
 
         $inputs = [];
         $inputs[] = new InputOption(self::COVERAGE_OPTION, null, InputOption::VALUE_NONE);
@@ -178,8 +166,48 @@ final class Coverage implements AddsOutput, HandlesArguments
     }
 
     /**
-     * {@inheritdoc}
+     * @param  array<int, string>  $originals
+     * @return array{0: list<string>, 1: list<string>}
      */
+    private function extractOwnArguments(array $originals): array
+    {
+        $originals = array_values($originals);
+
+        $owned = [];
+        $forwarded = [];
+
+        for ($index = 0, $total = count($originals); $index < $total; $index++) {
+            $original = $originals[$index];
+
+            foreach (self::OPTIONS as $option => $requiresValue) {
+                if (Str::startsWith($original, sprintf('--%s=', $option))) {
+                    $owned[] = $original;
+
+                    continue 2;
+                }
+
+                if ($original !== sprintf('--%s', $option)) {
+                    continue;
+                }
+
+                $owned[] = $original;
+
+                $value = $originals[$index + 1] ?? null;
+
+                if ($requiresValue && $value !== null && ! Str::startsWith($value, '-')) {
+                    $owned[] = $value;
+                    $index++;
+                }
+
+                continue 2;
+            }
+
+            $forwarded[] = $original;
+        }
+
+        return [['', ...$owned], $forwarded];
+    }
+
     public function addOutput(int $exitCode): int
     {
         if (Parallel::isWorker()) {
@@ -215,21 +243,10 @@ final class Coverage implements AddsOutput, HandlesArguments
      */
     private function parseThresholdOptions(array $originals): void
     {
-        $args = [...[''], ...array_values(array_filter($originals, function (string $original): bool {
-            foreach ([self::MIN_OPTION, self::EXACTLY_OPTION, self::ONLY_COVERED_OPTION] as $option) {
-                if ($original === sprintf('--%s', $option)) {
-                    return true;
-                }
-
-                if (Str::startsWith($original, sprintf('--%s=', $option))) {
-                    return true;
-                }
-            }
-
-            return false;
-        }))];
+        [$args] = $this->extractOwnArguments($originals);
 
         $input = new ArgvInput($args, new InputDefinition([
+            new InputOption(self::COVERAGE_OPTION, null, InputOption::VALUE_NONE),
             new InputOption(self::MIN_OPTION, null, InputOption::VALUE_REQUIRED),
             new InputOption(self::EXACTLY_OPTION, null, InputOption::VALUE_REQUIRED),
             new InputOption(self::ONLY_COVERED_OPTION, null, InputOption::VALUE_NONE),

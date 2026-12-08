@@ -6,19 +6,88 @@ namespace Pest\Plugins\Tia;
 
 use Pest\Exceptions\MissingDependency;
 use Pest\Exceptions\TiaGitFailed;
+use Pest\Support\Arr;
 use Pest\Support\Git;
 use Symfony\Component\Process\ExecutableFinder;
 
 /**
  * @internal
  */
-final readonly class ChangedFiles
+final class ChangedFiles
 {
-    private Git $git;
+    private readonly Git $git;
 
-    public function __construct(private string $projectRoot)
+    private ?string $gitPrefix = null;
+
+    /**
+     * @var array<string, true>
+     */
+    private array $outsideProject = [];
+
+    /**
+     * @var array<string, true>
+     */
+    private array $outsideProjectDirty = [];
+
+    public function __construct(private readonly string $projectRoot)
     {
         $this->git = new Git($projectRoot);
+    }
+
+    public function gitPrefix(): string
+    {
+        return $this->gitPrefix ??= $this->git->pathPrefix();
+    }
+
+    /**
+     * @param  array<int, string>  $files  repository-relative paths, as printed by git.
+     * @return array<int, string> project-relative paths; paths outside the project are dropped.
+     */
+    private function toProjectRelative(array $files, bool $fromWorkingTree = false): array
+    {
+        $prefix = $this->gitPrefix();
+
+        if ($prefix === '') {
+            return $files;
+        }
+
+        $projectFiles = [];
+
+        foreach ($files as $file) {
+            if (str_starts_with($file, $prefix)) {
+                $projectFiles[] = substr($file, strlen($prefix));
+
+                continue;
+            }
+
+            if ($file === '') {
+                continue;
+            }
+
+            $this->outsideProject[$file] = true;
+
+            if ($fromWorkingTree) {
+                $this->outsideProjectDirty[$file] = true;
+            }
+        }
+
+        return $projectFiles;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function outsideProjectDirty(): array
+    {
+        return Arr::stringKeys($this->outsideProjectDirty);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function outsideProject(): array
+    {
+        return Arr::stringKeys($this->outsideProject);
     }
 
     /**
@@ -34,13 +103,13 @@ final readonly class ChangedFiles
 
         $candidates = array_fill_keys($files, true);
 
-        foreach (array_keys($lastRunTree) as $snapshotted) {
+        foreach (Arr::stringKeys($lastRunTree) as $snapshotted) {
             $candidates[$snapshotted] = true;
         }
 
         $remaining = [];
 
-        foreach (array_keys($candidates) as $file) {
+        foreach (Arr::stringKeys($candidates) as $file) {
             $snapshot = $lastRunTree[$file] ?? null;
             $current = $this->currentHash($file);
 
@@ -52,6 +121,100 @@ final readonly class ChangedFiles
         return $remaining;
     }
 
+    /**
+     * @param  array<int, string>  $repositoryRelativeInputs
+     * @return array<string, string>
+     */
+    public function baselineTree(?string $sha, array $repositoryRelativeInputs): array
+    {
+        return $this->snapshotTree([...($this->since($sha) ?? []), ...$this->externalKeys($repositoryRelativeInputs)]);
+    }
+
+    /**
+     * @param  array<int, string>  $repositoryRelativeInputs
+     * @param  array<int, string>  $repositoryRelativeRepositories
+     * @param  array<int, string>  $repositoryRelativeUnlisted
+     * @return array<string, string>
+     */
+    public function externalInputHashes(array $repositoryRelativeInputs, array $repositoryRelativeRepositories = [], array $repositoryRelativeUnlisted = []): array
+    {
+        $hashes = $this->snapshotTree($this->externalKeys($repositoryRelativeInputs));
+
+        foreach ($this->externalKeys($repositoryRelativeRepositories) as $key) {
+            $hashes[$key] = 'repository';
+        }
+
+        foreach ($this->externalKeys($repositoryRelativeUnlisted) as $key) {
+            $hashes[$key] = 'unlisted';
+        }
+
+        return $hashes;
+    }
+
+    /**
+     * @param  array<string, string>  $before
+     * @param  array<string, string>  $after
+     * @return array<int, string>
+     */
+    public function changedExternalInputs(array $before, array $after): array
+    {
+        $parent = $this->parentPath();
+        $changed = [];
+
+        foreach (Arr::stringKeys([...$before, ...$after]) as $key) {
+            if (($before[$key] ?? null) !== ($after[$key] ?? null)) {
+                $changed[] = $parent !== '' && str_starts_with($key, $parent) ? substr($key, strlen($parent)) : $key;
+            }
+        }
+
+        sort($changed);
+
+        return $changed;
+    }
+
+    /**
+     * @param  array<int, string>  $files
+     * @param  array<int, string>  $repositoryRelativeInputs
+     * @param  array<string, string>  $lastRunTree
+     * @return array{0: array<int, string>, 1: array<int, string>}
+     */
+    public function changedSinceLastRun(array $files, array $repositoryRelativeInputs, array $lastRunTree): array
+    {
+        $parent = $this->parentPath();
+        $projectFiles = [];
+        $externalInputsChanged = [];
+
+        foreach ($this->filterUnchangedSinceLastRun([...$files, ...$this->externalKeys($repositoryRelativeInputs)], $lastRunTree) as $file) {
+            if ($parent !== '' && str_starts_with($file, $parent)) {
+                $externalInputsChanged[] = substr($file, strlen($parent));
+            } else {
+                $projectFiles[] = $file;
+            }
+        }
+
+        return [$projectFiles, $externalInputsChanged];
+    }
+
+    /**
+     * @param  array<int, string>  $repositoryRelativeInputs
+     * @return array<int, string>
+     */
+    private function externalKeys(array $repositoryRelativeInputs): array
+    {
+        $parent = $this->parentPath();
+
+        if ($parent === '') {
+            return [];
+        }
+
+        return array_map(static fn (string $input): string => $parent.$input, $repositoryRelativeInputs);
+    }
+
+    private function parentPath(): string
+    {
+        return str_repeat('../', substr_count($this->gitPrefix(), '/'));
+    }
+
     private function currentHash(string $relativePath): ?string
     {
         $absolute = $this->projectRoot.DIRECTORY_SEPARATOR.$relativePath;
@@ -60,9 +223,20 @@ final readonly class ChangedFiles
             return null;
         }
 
-        $hash = ContentHash::of($absolute);
+        $hash = $this->hashOf($relativePath, $absolute);
 
         return $hash === false ? null : $hash;
+    }
+
+    private function hashOf(string $relativePath, string $absolute): string|false
+    {
+        $parent = $this->parentPath();
+
+        if ($parent !== '' && str_starts_with($relativePath, $parent)) {
+            return @hash_file('xxh128', $absolute);
+        }
+
+        return ContentHash::of($absolute);
     }
 
     /**
@@ -82,7 +256,7 @@ final readonly class ChangedFiles
                 continue;
             }
 
-            $hash = ContentHash::of($absolute);
+            $hash = $this->hashOf($file, $absolute);
 
             if ($hash !== false) {
                 $out[$file] = $hash;
@@ -97,6 +271,9 @@ final readonly class ChangedFiles
      */
     public function since(?string $sha): ?array
     {
+        $this->outsideProject = [];
+        $this->outsideProjectDirty = [];
+
         $files = [];
 
         if ($sha !== null && $sha !== '') {
@@ -118,7 +295,9 @@ final readonly class ChangedFiles
             $unique[$file] = true;
         }
 
-        $candidates = array_keys($this->filterIgnored($unique));
+        $candidates = Arr::stringKeys($this->filterIgnored($unique));
+
+        $this->filterIgnoredOutsideProject();
 
         if ($sha !== null && $sha !== '') {
             return $this->filterBehaviourallyUnchanged($candidates, $sha);
@@ -133,36 +312,65 @@ final readonly class ChangedFiles
      */
     private function filterBehaviourallyUnchanged(array $files, string $sha): array
     {
-        $remaining = [];
+        $files = array_values($files);
+        $currentHashes = array_map($this->currentHash(...), $files);
+        $present = array_filter($currentHashes, static fn (?string $hash): bool => $hash !== null);
+        $indexes = array_keys($present);
+        $matches = $this->matchesAtSha($sha, array_map(static fn (int $index): string => $files[$index], $indexes), array_values($present));
+        $unchanged = [];
 
-        foreach ($files as $file) {
-            $currentHash = $this->currentHash($file);
-
-            if ($currentHash === null) {
-                $remaining[] = $file;
-
-                continue;
-            }
-
-            $baselineContent = $this->contentAtSha($sha, $file);
-
-            if ($baselineContent === null) {
-                $remaining[] = $file;
-
-                continue;
-            }
-
-            if ($currentHash !== ContentHash::ofContent($file, $baselineContent)) {
-                $remaining[] = $file;
+        foreach ($indexes as $position => $index) {
+            if ($matches[$position] ?? false) {
+                $unchanged[$index] = true;
             }
         }
 
-        return $remaining;
+        return array_values(array_filter($files, static fn (int $index): bool => ! isset($unchanged[$index]), ARRAY_FILTER_USE_KEY));
     }
 
-    private function contentAtSha(string $sha, string $path): ?string
+    /**
+     * @param  list<string>  $paths
+     * @param  list<string>  $hashes
+     * @return array<int, bool>
+     */
+    private function matchesAtSha(string $sha, array $paths, array $hashes): array
     {
-        return $this->git->show($sha, $path);
+        if ($paths === []) {
+            return [];
+        }
+
+        $matches = [];
+        $compare = static function (int $position, ?string $content) use (&$matches, $paths, $hashes): void {
+            $matches[$position] = $content !== null && $hashes[$position] === ContentHash::ofContent($paths[$position], $content);
+        };
+
+        $repositoryPaths = array_map(fn (string $path): string => $this->gitPrefix().$path, $paths);
+
+        if (! $this->scan()->showEach($sha, $repositoryPaths, $compare)) {
+            foreach ($repositoryPaths as $position => $path) {
+                $compare($position, $this->git->show($sha, $path));
+            }
+        }
+
+        return $matches;
+    }
+
+    private function filterIgnoredOutsideProject(): void
+    {
+        if ($this->outsideProject === []) {
+            return;
+        }
+
+        $repositoryRoot = $this->git->repositoryRoot();
+
+        if ($repositoryRoot === null) {
+            return;
+        }
+
+        $git = new Git($repositoryRoot);
+
+        $this->outsideProject = $this->filterIgnoredWith($git, $this->outsideProject);
+        $this->outsideProjectDirty = array_intersect_key($this->outsideProjectDirty, $this->outsideProject);
     }
 
     /**
@@ -171,29 +379,27 @@ final readonly class ChangedFiles
      */
     private function filterIgnored(array $candidates): array
     {
+        return $this->filterIgnoredWith($this->git, $candidates);
+    }
+
+    /**
+     * @param  array<string, true>  $candidates
+     * @return array<string, true>
+     */
+    private function filterIgnoredWith(Git $git, array $candidates): array
+    {
         if ($candidates === []) {
             return $candidates;
         }
 
-        $result = $this->git->result(
-            ['check-ignore', '--no-index', '-z', '--stdin'],
-            implode("\x00", array_keys($candidates)),
-        );
+        $result = $git->checkIgnore(Arr::stringKeys($candidates));
 
         if ($result['exitCode'] !== 0 && $result['exitCode'] !== 1) {
-            throw $this->gitFailure($result);
+            throw $this->gitFailure(['exitCode' => $result['exitCode'], 'output' => '', 'errorOutput' => $result['errorOutput']]);
         }
 
-        $output = $result['output'];
-
-        if ($output === '') {
-            return $candidates;
-        }
-
-        foreach (explode("\x00", rtrim($output, "\x00")) as $ignored) {
-            if ($ignored !== '') {
-                unset($candidates[$ignored]);
-            }
+        foreach ($result['ignored'] as $ignored) {
+            unset($candidates[$ignored]);
         }
 
         return $candidates;
@@ -274,7 +480,7 @@ final readonly class ChangedFiles
             }
         }
 
-        return array_keys($names);
+        return Arr::stringKeys($names);
     }
 
     public function hasRemote(): bool
@@ -323,13 +529,13 @@ final readonly class ChangedFiles
      */
     private function diffSinceSha(string $sha): array
     {
-        $result = $this->scan()->result(['diff', '--name-only', '--no-renames', $sha.'..HEAD']);
+        $result = $this->scan()->result(['diff', '--name-only', '--no-renames', '--no-relative', '-z', $sha.'..HEAD']);
 
         if ($result['exitCode'] !== 0) {
             throw $this->gitFailure($result);
         }
 
-        return $this->splitLines($result['output']);
+        return $this->toProjectRelative($this->splitRecords($result['output']));
     }
 
     /**
@@ -377,7 +583,7 @@ final readonly class ChangedFiles
             $files[] = $path;
         }
 
-        return $files;
+        return $this->toProjectRelative($files, fromWorkingTree: true);
     }
 
     public function currentSha(): ?string
@@ -405,6 +611,21 @@ final readonly class ChangedFiles
         }
 
         return new TiaGitFailed($error !== '' ? $error : sprintf('Git exited with code %d.', $result['exitCode']));
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function splitRecords(string $output): array
+    {
+        if ($output === '') {
+            return [];
+        }
+
+        return array_values(array_filter(
+            explode("\x00", rtrim($output, "\x00")),
+            static fn (string $record): bool => $record !== '',
+        ));
     }
 
     /**

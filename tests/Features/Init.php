@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Symfony\Component\Process\Process;
 
-test('init creates a suite when the tests directory is missing', function (): void {
+test('init creates a runnable suite when the tests directory is missing', function (): void {
     $root = makeInitProject();
 
     try {
@@ -17,6 +17,11 @@ test('init creates a suite when the tests directory is missing', function (): vo
             ->and($root.DIRECTORY_SEPARATOR.'tests'.DIRECTORY_SEPARATOR.'Pest.php')->toBeFile()
             ->and($root.DIRECTORY_SEPARATOR.'tests'.DIRECTORY_SEPARATOR.'TestCase.php')->toBeFile()
             ->and($root.DIRECTORY_SEPARATOR.'tests'.DIRECTORY_SEPARATOR.'Unit'.DIRECTORY_SEPARATOR.'ExampleTest.php')->toBeFile();
+
+        $suite = runInitProject($root, '--colors=never');
+
+        expect($suite->getExitCode())->toBe(0)
+            ->and($suite->getOutput())->toContain('2 passed (2 assertions)');
     } finally {
         removeInitProject($root);
     }
@@ -58,7 +63,7 @@ test('a missing tests directory does not crash while resolving tia state', funct
     $root = makeInitProject();
 
     try {
-        $process = runInitProject($root, '--version');
+        $process = runInitProject($root);
 
         expect($process->getExitCode())->not->toBe(0)
             ->and($process->getOutput())->toContain('does not exist')
@@ -68,6 +73,23 @@ test('a missing tests directory does not crash while resolving tia state', funct
         removeInitProject($root);
     }
 });
+
+test('init writes the plain stubs when only a tool bundled in a PHAR installs Laravel', function (): void {
+    $root = makeInitProject();
+
+    try {
+        $toolLoader = makeLaravelToolPhar($root);
+
+        $process = runInitProjectWithPhpOptions(['-d', 'auto_prepend_file='.$toolLoader], $root, '--init');
+
+        expect($process->getExitCode())->toBe(0)
+            ->and(file_get_contents($root.DIRECTORY_SEPARATOR.'tests'.DIRECTORY_SEPARATOR.'Pest.php'))
+            ->toContain("require_once __DIR__.'/TestCase.php';")
+            ->not->toContain('RefreshDatabase');
+    } finally {
+        removeInitProject($root);
+    }
+})->skipOnWindows();
 
 function makeInitProject(): string
 {
@@ -85,6 +107,11 @@ function makeInitProject(): string
         true,
     );
 
+    file_put_contents(
+        $root.DIRECTORY_SEPARATOR.'vendor'.DIRECTORY_SEPARATOR.'autoload.php',
+        "<?php\n\nreturn require_once {$autoload};\n",
+    );
+
     file_put_contents($root.DIRECTORY_SEPARATOR.'run.php', <<<PHP
 <?php
 
@@ -99,10 +126,6 @@ use Symfony\Component\Console\Output\ConsoleOutput;
 require {$autoload};
 
 \$arguments = array_slice(\$argv, 1);
-
-if (\$arguments === []) {
-    \$arguments = ['--version'];
-}
 
 \$GLOBALS['_composer_bin_dir'] = getcwd().'/vendor/bin';
 
@@ -128,10 +151,55 @@ PHP);
     return $root;
 }
 
+function makeLaravelToolPhar(string $root): string
+{
+    $phar = $root.DIRECTORY_SEPARATOR.'tool.phar';
+
+    $build = new Process([
+        PHP_BINARY,
+        '-d',
+        'phar.readonly=0',
+        '-r',
+        <<<'PHP'
+            $phar = new Phar($argv[1]);
+            $phar->addFromString('vendor/composer/installed.php', <<<'INSTALLED'
+                <?php
+
+                return [
+                    'root' => ['name' => 'tool/dumper', 'install_path' => __DIR__.'/../../'],
+                    'versions' => ['laravel/framework' => ['pretty_version' => 'v12.0.0', 'version' => '12.0.0.0', 'dev_requirement' => false]],
+                ];
+                INSTALLED);
+            $phar->setStub('<?php __HALT_COMPILER();');
+            PHP,
+        $phar,
+    ]);
+
+    $build->mustRun();
+
+    $loader = $root.DIRECTORY_SEPARATOR.'tool-loader.php';
+
+    file_put_contents($loader, sprintf(
+        "<?php\n\nrequire_once %s;\n\n(new Composer\\Autoload\\ClassLoader(%s))->register();\n",
+        var_export(dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'vendor'.DIRECTORY_SEPARATOR.'composer'.DIRECTORY_SEPARATOR.'ClassLoader.php', true),
+        var_export('phar://'.$phar.'/vendor', true),
+    ));
+
+    return $loader;
+}
+
 function runInitProject(string $root, string ...$command): Process
 {
+    return runInitProjectWithPhpOptions([], $root, ...$command);
+}
+
+/**
+ * @param  array<int, string>  $phpOptions
+ */
+function runInitProjectWithPhpOptions(array $phpOptions, string $root, string ...$command): Process
+{
     $process = new Process(
-        [PHP_BINARY, 'run.php', ...$command],
+        [PHP_BINARY, ...$phpOptions, 'run.php', ...$command],
         $root,
         [
             'PEST_NO_SUPPORT' => 'true',

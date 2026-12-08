@@ -29,10 +29,10 @@ test('an explicit path turns filtered mode off', function (): void {
     $result = $project->pest('--tia', '--filtered', 'tests/Unit');
     $delta = $project->delta();
 
-    expect($result->output)->toContain('TIA does not apply to partial runs')
-        ->and($result->output)->not->toContain('No affected tests found')
+    expect($result->output)->not->toContain('No affected tests found')
         ->and($result->tally())->toContain('4 passed')
-        ->and($delta->writtenCount())->toBe(4, $delta->summary())
+        ->and($result->replayed())->toBe(4, $result->describe())
+        ->and($delta->writtenCount())->toBe(0, $delta->summary())
         ->and($delta->isResultsOnly())->toBeTrue($delta->summary());
 })->skipOnWindows();
 

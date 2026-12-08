@@ -1,12 +1,10 @@
 <?php
 
-use FilesystemIterator;
 use Pest\Exceptions\InvalidOption;
 use Pest\Plugins\Coverage;
 use Pest\Support\Coverage as SupportCoverage;
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
 use SebastianBergmann\CodeCoverage\Data\ProcessedCodeCoverageData;
+use SebastianBergmann\CodeCoverage\Serialization\Serializer;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Output\NullOutput;
 
@@ -28,7 +26,7 @@ function writeShardCoverage(string $basePath, array $lineCoverage): string
             ],
             'phpCodeCoverage' => [
                 'version' => '14.4.1',
-                'serializationFormat' => 4,
+                'serializationFormat' => Serializer::SERIALIZATION_FORMAT,
                 'driverInformation' => ['name' => 'PCOV', 'version' => '1.0.12'],
             ],
         ],
@@ -37,7 +35,7 @@ function writeShardCoverage(string $basePath, array $lineCoverage): string
         'testResults' => [$testId => ['size' => 'unknown', 'status' => 'unknown', 'time' => 0.0]],
     ]);
 
-    return "<?php // phpunit/php-code-coverage serialization format 4\n"
+    return '<?php // phpunit/php-code-coverage serialization format '.Serializer::SERIALIZATION_FORMAT."\n"
         ."return unserialize(<<<'END_OF_COVERAGE'\n"
         .$serialized."\n"
         ."END_OF_COVERAGE\n);";
@@ -481,4 +479,37 @@ test('shards coverage writes the reports that the flags ask for', function (): v
         deleteDirectory($html);
         @rmdir($dir);
     }
+});
+
+test('coverage options accept a space separated value', function (array $arguments, float $min, ?float $exactly): void {
+    $plugin = new Coverage(new NullOutput);
+
+    $plugin->handleArguments($arguments);
+
+    expect($plugin->coverageMin)->toBe($min)
+        ->and($plugin->coverageExactly)->toBe($exactly);
+})->with([
+    'min with equals sign' => [['--min=50'], 50.0, null],
+    'min with space' => [['--min', '50'], 50.0, null],
+    'exactly with equals sign' => [['--exactly=100'], 0.0, 100.0],
+    'exactly with space' => [['--exactly', '100'], 0.0, 100.0],
+    'both with space' => [['--min', '50', '--exactly', '100'], 50.0, 100.0],
+]);
+
+test('coverage options do not consume arguments owned by phpunit', function (): void {
+    $plugin = new Coverage(new NullOutput);
+
+    $arguments = $plugin->handleArguments(['--min', '50', '--filter', 'add', 'tests/Unit']);
+
+    expect($plugin->coverageMin)->toBe(50.0)
+        ->and($arguments)->toBe(['--filter', 'add', 'tests/Unit']);
+});
+
+test('value less coverage options do not consume the next argument', function (): void {
+    $plugin = new Coverage(new NullOutput);
+
+    $arguments = $plugin->handleArguments(['--only-covered', '--filter', 'add']);
+
+    expect($plugin->showOnlyCovered)->toBeTrue()
+        ->and($arguments)->toBe(['--filter', 'add']);
 });

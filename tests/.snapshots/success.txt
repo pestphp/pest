@@ -33,6 +33,8 @@
   ✓ matching describe block names → outer → middle → it should not call afterEach functions for sibling describe blocks with the same name
   ✓ matching describe block names → outer → inner → it does not get executed before the test
   ✓ matching describe block names → outer → inner → it should not call afterEach functions for descendent of sibling describe blocks with the same name
+  ✓ hierarchical test naming → block one → the same name → it does not call afterEach from sibling describe with same name
+  ✓ hierarchical test naming → block two → the same name → it correctly calls afterEach from own describe hierarchy
 
    PASS  Tests\Features\Assignee
   ✓ it may be associated with an assignee [@nunomaduro, @taylorotwell]
@@ -56,6 +58,8 @@
   ✓ matching name → it should not call the before each on the describe block with the same name
   ✓ called on all tests → beforeEach should be called
   ✓ called on all tests → beforeEach should be called for all tests
+  ✓ hierarchical test naming → block one → the same name → it does not call beforeEach from sibling describe with same name
+  ✓ hierarchical test naming → block two → the same name → it correctly calls beforeEach from own describe hierarchy
 
    PASS  Tests\Features\BeforeEachProxiesToTestCallWithExpectations
   ✓ runs 1
@@ -73,14 +77,18 @@
   ↓ is marked as todo 3
   ↓ shouldBeMarkedAsTodo
 
+   PASS  Tests\Features\Configuration
+  ✓ preserves an existing .pest.xml file with dataset "explicit configuration"
+  ✓ preserves an existing .pest.xml file with dataset "discovered configuration"
+  ✓ preserves an existing .pest.xml file with dataset "generated configuration"
+  ✓ removes the generated configuration when it finishes with dataset "sequential"
+  ✓ removes the generated configuration when it finishes with dataset "parallel"
+  ✓ preserves a replacement for the generated configuration
+
    WARN  Tests\Features\Coverage
   ✓ it has plugin
   - it adds coverage if --coverage exist → Coverage is not available
   ✓ it adds coverage if --min exist
-  ✓ it adds coverage if --exactly exist
-  ✓ it adds coverage if --only-covered exist
-  - it routes --coverage-php to .temp/coverage/{n}-of-{total}.cov when --shard is used → Coverage is not available
-  - it strips blocked report flags and warns when --shard is used → Coverage is not available
   ✓ it generates coverage based on file input
 
    PASS  Tests\Features\Covers\ClassCoverage
@@ -331,6 +339,8 @@
   ✓ depends on describe using with → foo with (3)
   ✓ depends on describe using with → bar with (3)
   ✓ with test after describe → it should run the before each
+  ✓ sibling describes may share the same it() description → block one → it can be created
+  ✓ sibling describes may share the same it() description → block two → it can be created
 
    PASS  Tests\Features\DescriptionLess
   ✓ get 'foo'
@@ -352,6 +362,7 @@
   ✓ it catch exceptions
   ✓ it catch exceptions and messages
   ✓ it catch exceptions, messages and code
+  ✓ it catch exceptions by interface
   ✓ it can just define the message
   ✓ it can just define the code
   ✓ it not catch exceptions if given condition is false
@@ -404,6 +415,12 @@
   ✓ it works with objects
   ✓ it works with nested properties
   ✓ it works with higher order tests
+
+   PASS  Tests\Features\Expect\LongSnapshotNames
+  ✓ creates and matches snapshots with long dataset labels
+
+   PASS  Tests\Features\Expect\SnapshotWriteFailure
+  ✓ reports a missing snapshot that cannot be written
 
    PASS  Tests\Features\Expect\each
   ✓ an exception is thrown if the the type is not iterable
@@ -1005,6 +1022,8 @@
   ✓ failures with multi-dimensional arrays and custom message
   ✓ not failures
   ✓ not failures with multi-dimensional arrays
+  ✓ not pass with multi-dimensional arrays
+  ✓ not failures with only multi-dimensional arrays
 
    PASS  Tests\Features\Expect\toHaveLength
   ✓ it passes with ('Fortaleza')
@@ -1183,8 +1202,13 @@
   ✓ failures 6
   ✓ failures 7
   ✓ failures 8
+  ✓ failures 9
+  ✓ failures 10
+  ✓ failures 11
   ✓ failures with custom message
+  ✓ failures with custom message when nothing is thrown
   ✓ not failures
+  ✓ not failures with interface
   ✓ closure missing parameter
   ✓ closure missing type-hint
   ✓ it can handle a non-defined exception
@@ -1306,10 +1330,11 @@
   … a "describe" group of tests → it is incompleted
 
    PASS  Tests\Features\Init
-  ✓ init creates a suite when the tests directory is missing
+  ✓ init creates a runnable suite when the tests directory is missing
   ✓ init creates a suite when --init is not the first argument
   ✓ init creates a suite when --init is passed with a value
   ✓ a missing tests directory does not crash while resolving tia state
+  ✓ init writes the plain stubs when only a tool bundled in a PHAR installs Laravel
 
    PASS  Tests\Features\Issue
   ✓ it may be associated with an issue #1, #2
@@ -1383,6 +1408,10 @@
    NOTI  Tests\Features\Notices
   ! notice → This is a notice description // tests/Features/Notices.php:6
   ! a "describe" group of tests → notice → This is a notice description // tests/Features/Notices.php:13
+
+   PASS  Tests\Features\Only
+  ✓ limits focus to the invocation that discovers it with dataset "sequential"
+  ✓ limits focus to the invocation that discovers it with dataset "parallel"
 
    PASS  Tests\Features\Pr
   ✓ it may be associated with an pr #1, #2
@@ -1806,49 +1835,13 @@
   ✓ compute comparable coverage with (32.53333333333333, 32.5)
   ✓ compute comparable coverage with (32.57777771232132, 32.5)
   ✓ compute comparable coverage with (100.0, 100.0)
-  ✓ apply thresholds with dataset "min pass"
-  ✓ apply thresholds with dataset "min fail"
-  ✓ apply thresholds with dataset "exactly pass"
-  ✓ apply thresholds with dataset "exactly fail"
-  ✓ strip shard blocked report flags with dataset "inline value flag"
-  ✓ strip shard blocked report flags with dataset "space-separated flag"
-  ✓ strip shard blocked report flags with dataset "jsonl flag"
-  ✓ strip shard blocked report flags with dataset "optional value flag keeps the next argument"
-  ✓ strip shard blocked report flags with dataset "no blocked flags"
-  ✓ apply thresholds returns 0 when coverage meets min
-  ✓ apply thresholds returns 1 and writes FAIL when coverage is below min
-  ✓ apply thresholds returns 0 when coverage matches exactly
-  ✓ apply thresholds returns 1 and writes FAIL when coverage does not match exactly
-  ✓ parse threshold options sets coverageMin
-  ✓ parse threshold options sets coverageExactly
-  ✓ parse threshold options sets showOnlyCovered
-  ✓ parse threshold options ignores unrelated flags
-  ✓ detect shard parses equals format
-  ✓ detect shard parses space format
-  ✓ detect shard returns null when absent
-  ✓ detect shard rejects a malformed shard like the shard plugin does
-  ✓ detect shard rejects an index above the total
-  ✓ has shards coverage flag detects --shards-coverage
-  ✓ pop shards coverage flags removes --shards-coverage and --clean
-  ✓ strip shard blocked report flags removes --coverage-html
-  ✓ strip shard blocked report flags removes --coverage-clover as separate arg
-  ✓ strip shard blocked report flags keeps non-blocked flags without warning
-  ✓ getCoverageDir sits beside the single run report
-  ✓ mergeAndReportShardsCoverage returns null when the directory holds no shard file
-  ✓ mergeAndReportShardsCoverage fails instead of reporting a partial total
-  ✓ mergeAndReportShardsCoverage fails when a shard wrote no file
-  ✓ mergeAndReportShardsCoverage fails when a file belongs to another number of shards
-  ✓ mergeAndReportShardsCoverage merges two shards into one total
-  ✓ a shard run names the merge step for a threshold with dataset "min"
-  ✓ a shard run names the merge step for a threshold with dataset "exactly"
-  ✓ a shard run names the merge step for a threshold with dataset "neither"
-  ✓ find report targets reads each flag with dataset "inline value"
-  ✓ find report targets reads each flag with dataset "separate value"
-  ✓ find report targets reads each flag with dataset "optional value"
-  ✓ find report targets reads each flag with dataset "several flags"
-  ✓ find report targets reads each flag with dataset "no flag"
-  ✓ find report targets rejects a flag without a value
-  ✓ shards coverage writes the reports that the flags ask for
+  ✓ coverage options accept a space separated value with dataset "min with equals sign"
+  ✓ coverage options accept a space separated value with dataset "min with space"
+  ✓ coverage options accept a space separated value with dataset "exactly with equals sign"
+  ✓ coverage options accept a space separated value with dataset "exactly with space"
+  ✓ coverage options accept a space separated value with dataset "both with space"
+  ✓ coverage options do not consume arguments owned by phpunit
+  ✓ value less coverage options do not consume the next argument
 
    PASS  Tests\Plugins\Traits
   ✓ it allows global uses
@@ -1883,6 +1876,15 @@
    PASS  Tests\Unit\Overrides\ThrowableBuilder
   ✓ collision editor can be added to the stack trace
 
+   PASS  Tests\Unit\Plugins\Actions\CallsAddsOutput
+  ✓ exit code observers run after every output plugin
+  ✓ exit code observers receive unchanged codes when there are no output plugins with (0)
+  ✓ exit code observers receive unchanged codes when there are no output plugins with (1)
+  ✓ exit code observers receive unchanged codes when there are no output plugins with (2)
+  ✓ exit code observers receive unchanged codes when there are no output plugins with (42)
+  ✓ output plugins work without exit code observers
+  ✓ exit code observers are not called when an output plugin throws
+
    PASS  Tests\Unit\Plugins\Concerns\HandleArguments
   ✓ method hasArgument with ('--long-argument', true)
   ✓ method hasArgument with ('-a', true)
@@ -1893,12 +1895,17 @@
   ✓ popArgument preserves duplicate values when removing a missing argument
   ✓ popArgument preserves duplicate values when removing an existing argument
 
+   PASS  Tests\Unit\Plugins\Concerns\PushArgument
+  ✓ pushArgument inserts before the option separator when the keys have gaps
+
    PASS  Tests\Unit\Plugins\Environment
   ✓ environment is set to CI when --ci option is used
   ✓ environment is set to Local when --ci option is not used
 
    PASS  Tests\Unit\Plugins\Retry
   ✓ it orders by defects and stop on defects if when --retry is used
+  ✓ it rejects retry with a parallel flag with ('--parallel')
+  ✓ it rejects retry with a parallel flag with ('-p')
 
    PASS  Tests\Unit\Plugins\Shard
   ✓ getShard → it parses valid shard format with ('1/2', 1, 2)
@@ -1921,7 +1928,7 @@
   ✓ buildFilterArgument → it generates compact filter for single test
   ✓ buildFilterArgument → it generates compact filter for multiple tests with common prefix
   ✓ buildFilterArgument → it generates compact filter for tests with different namespaces
-  ✓ buildFilterArgument → it returns empty string for empty test list
+  ✓ buildFilterArgument → it generates a filter that selects no tests for an empty test list
   ✓ buildFilterArgument → it generates compact filter for deeply nested namespaces
   ✓ buildFilterArgument → it handles mix of nested and flat namespaces
   ✓ buildFilterArgument → it does not match a class outside of the shard when another class name is its prefix
@@ -1950,9 +1957,118 @@
   ✓ buildListTestsCommand → it strips --processes N (space-separated) when building the list-tests command
   ✓ buildListTestsCommand → it strips --runner when building the list-tests command
   ✓ buildListTestsCommand → it strips a space-separated --runner and its value when building the list-tests command
+  ✓ buildListTestsCommand → it strips paratest-only options when building the list-tests command with dataset "--max-batch-size=N"
+  ✓ buildListTestsCommand → it strips paratest-only options when building the list-tests command with dataset "--max-batch-size N"
+  ✓ buildListTestsCommand → it strips paratest-only options when building the list-tests command with dataset "-m N"
+  ✓ buildListTestsCommand → it strips paratest-only options when building the list-tests command with dataset "-mN"
+  ✓ buildListTestsCommand → it strips paratest-only options when building the list-tests command with dataset "-m=N"
+  ✓ buildListTestsCommand → it strips paratest-only options when building the list-tests command with dataset "--processes N"
+  ✓ buildListTestsCommand → it strips paratest-only options when building the list-tests command with dataset "--max-processes=N"
+  ✓ buildListTestsCommand → it strips paratest-only options when building the list-tests command with dataset "--passthru-php"
+  ✓ buildListTestsCommand → it strips paratest-only options when building the list-tests command with dataset "--tmp-dir"
+  ✓ buildListTestsCommand → it strips paratest-only options when building the list-tests command with dataset "--functional"
+  ✓ buildListTestsCommand → it strips paratest-only options when building the list-tests command with dataset "--no-test-tokens"
   ✓ addOutput → it displays shard information after test execution
   ✓ addOutput → it uses singular form for single test file
   ✓ addOutput → it returns original exit code when shard is not set
+  ✓ timings file → it reads and writes shards.json until a plugin overrides the filename
+  ✓ timings file → it prefers timings supplied by a plugin over the ones collected from the test run
+  ✓ timings file → it records known tests without supplied timings as zero
+  ✓ timings file → it keeps timings supplied by a plugin even when the test suite did not pass
+  ✓ timings file → it strips coverage arguments when building the list-tests command
+  ✓ timings file → it strips the separate path of a coverage argument when building the list-tests command
+  ✓ timings file → it strips the separate value of a coverage option when building the list-tests command with ('--coverage-jsonl')
+  ✓ timings file → it strips the separate value of a coverage option when building the list-tests command with ('--coverage-filter')
+  ✓ timings file → it strips the separate value of a coverage option when building the list-tests command with ('--min')
+  ✓ timings file → it strips the separate value of a coverage option when building the list-tests command with ('--exactly')
+  ✓ timings file → it strips the separate value of the parallel processes option when building the list-tests command
+  ✓ timings file → it keeps a unit saved with no test classes, but drops one emptied by removed classes
+  ✓ timings file → it drops test classes that no longer exist from the stored units
+  ✓ units → it treats a bare timing as a unit bundling only its own test class
+  ✓ units → it keeps the test classes a unit bundles together in one shard
+  ✓ units → it owns every unit when the run is not time-balanced
+  ✓ units → it owns only the units allocated to the current shard
+  ✓ units → it owns a unit the timings file does not know in every shard, and reports the file as out of date
+  ✓ units → it keeps a unit that bundles no test class when writing
+  ✓ units → it collects every test class the given units bundle
+  ✓ units → it writes bundled units, and reads back both shapes
+
+   PASS  Tests\Unit\Plugins\Tia\ByteSafeJson
+  ✓ it round-trips keys and values that are not valid UTF-8
+  ✓ it keeps valid UTF-8 as plain JSON
+  ✓ it does not confuse a real string with an escaped one
+  ✓ it leaves a malformed escape untouched
+  ✓ it returns null for invalid JSON
+  ✓ it throws with the reason when a value cannot be encoded
+  ✓ it carries a string that is not valid UTF-8 through a parallel global
+
+   PASS  Tests\Unit\Plugins\Tia\ChangedFiles
+  ✓ it resolves the project prefix inside the repository
+  ✓ it keeps a space that begins the name of the project directory
+  ✓ it keeps the character that ends the name of the repository root with dataset "a space"
+  ✓ it keeps the character that ends the name of the repository root with dataset "a carriage return"
+  ✓ it reports working tree changes relative to the project, dropping siblings
+  ✓ it reports committed changes relative to the project, dropping siblings
+  ✓ it drops a file whose content came back to its baseline across the prefix boundary
+  ✓ it honours a gitignore inside the project
+  ✓ it leaves a project at the repository root untouched
+  ✓ it reports the changes it left outside the project
+  ✓ it reports nothing outside the project for a project at the repository root
+  ✓ it ties a fingerprint to the project location inside the repository
+  ✓ it sees a committed non-ascii path that git would otherwise quote
+  ✓ it sees a committed non-ascii path at the repository root too
+  ✓ it keeps a tracked outside change and drops an untracked ignored one
+  ✓ it keeps a tracked project change that the ignore rules match
+  ✓ it reads committed paths from the repository root even when git is told to be relative
+  ✓ it tells a working tree change outside the project from a committed one
+  ✓ it keeps a changed file whose name is a number as a string
+  ✓ it keeps a changed file outside the project whose name is a number as a string
+  ✓ it matches no external root for a changed file whose name is a number
+  ✓ it hashes an external input without reading it into memory
+  ✓ it sees a whitespace change inside an external input
+  ✓ it reports a changed file whose name looks like a pathspec
+  ✓ it reports an external input that the listing no longer names
+  ✓ it reports no change for an external input it cannot read
+  ✓ it keeps a snapshotted file whose name is a number as a string
+  ✓ it keeps a branch whose name is a number as a string
+  ✓ it reads the baseline of many changed files and keeps their order
+  ✓ it reads many baselines with one call and gives the same content as one call per file
+  ✓ it reads no baseline when the commit does not exist
+  ✓ it reads the baseline of each file again when the batch fails with dataset "a failed check"
+  ✓ it reads the baseline of each file again when the batch fails with dataset "a check line that does not parse"
+  ✓ it reads the baseline of each file again when the batch fails with dataset "a check without a line"
+  ✓ it reads the baseline of each file again when the batch fails with dataset "a failed read"
+  ✓ it reads the baseline of each file again when the batch fails with dataset "a header that does not parse after one blob"
+  ✓ it reads the baseline of each file again when the batch fails with dataset "a missing blob"
+  ✓ it reads the baseline of each file again when the batch fails with dataset "bytes after the last blob"
+  ✓ it reads the baseline of each file again when the batch fails with dataset "a blob without its line feed"
+  ✓ it reads the baseline of each file again when the batch fails with dataset "another blob than the one asked"
+  ✓ it raises a timed out read of the baseline blobs instead of answering
+  ✓ it reads the baseline of many large changed files within a small memory limit
+
+   PASS  Tests\Unit\Plugins\Tia\ConfigurationFile
+  ✓ it fingerprints the path and the content of the configuration file
+  ✓ it tells an identical copy under another name apart from the original
+  ✓ it resolves a configuration directory the way PHPUnit does
+  ✓ it gives a run with --no-configuration its own fingerprint
+  ✓ it fingerprints the configuration Pest generates the way the Xdebug restarter does with dataset "first name"
+  ✓ it fingerprints the configuration Pest generates the way the Xdebug restarter does with dataset "fallback name"
+  ✓ it fingerprints the configuration Pest generates the way the Xdebug restarter does with dataset "random name"
+  ✓ it fingerprints an explicit configuration apart from the one Pest generates
+  ✓ it keeps the bootstrap and the include path the command line sets with the configuration Pest generates
+  ✓ it keeps the fingerprint of a run that sets no bootstrap and no include path
+  ✓ it fingerprints the bootstrap the command line sets relative to the project with dataset "separate value"
+  ✓ it fingerprints the bootstrap the command line sets relative to the project with dataset "equals form"
+  ✓ it tells two bootstraps apart
+  ✓ it tells a bootstrap with a backslash in its name apart from a bootstrap in a directory
+  ✓ it fingerprints each include path the command line sets relative to the project
+  ✓ it fingerprints the bootstrap of a run with --no-configuration
+  ✓ it fingerprints an include path equal to the project root as the project root
+  ✓ it keeps an empty include path entry empty
+  ✓ it keeps the fingerprint of a relative bootstrap when the working directory changes during the run
+  ✓ it tells an include path through a symlink to a directory with a separator in its name apart from two include paths
+  ✓ it builds the source scope from the coverage filter and the source of the configuration
+  ✓ it gives no source scope when the configuration cannot be read
 
    PASS  Tests\Unit\Plugins\Tia\ContentHash
   ✓ of() → it returns false when file does not exist
@@ -1998,6 +2114,89 @@
    WARN  Tests\Unit\Plugins\Tia\DeletedTestCoverage
   - cached hits of a deleted test are dropped while a replayed test stays → Coverage is not available
 
+   WARN  Tests\Unit\Plugins\Tia\ExternalSources
+  ✓ it finds a psr-4 root that escapes the project
+  ✓ it finds a path repository
+  ✓ it finds a phpunit source directory outside the project
+  ✓ it finds nothing when the project only loads its own code
+  ✓ it finds nothing for a project at the repository root
+  ✓ it reports a root that sits outside the repository as unverifiable
+  ✓ it reports nothing unverifiable when every declaration stays inside the repository
+  ✓ it reports a bootstrap outside the repository as unverifiable
+  ✓ it matches only the changes that fall under an external root
+  ✓ it finds an autoload file that escapes the project and matches it exactly
+  ✓ it finds a phpunit bootstrap that escapes the project
+  ✓ it keeps a declared root that no longer exists on disk
+  ✓ it treats a classmap entry as a file only when it names one
+  ✓ it finds a testsuite directory outside the project
+  ✓ it keeps the directory before a wildcard in a path repository
+  ✓ it keeps the directory before a single character wildcard
+  ✓ it matches a deleted package that a wildcard declared
+  ✓ it covers the whole repository when a declaration reaches its root
+  ✓ it reads the configuration that the command line selects
+  ✓ it accepts the configuration argument in its joined form
+  ✓ it resolves a configuration path against its own directory
+  ✓ it follows a symlink that leaves the project
+  ✓ it keeps a real directory inside the project out of the roots
+  ✓ it finds a bootstrap file that the command line names
+  ✓ it finds every directory that an include path names
+  ✓ it resolves a command line path against the directory the command ran in
+  ✓ it keeps a declaration that a commit deleted under the directory the command ran in
+  ✓ it watches the paths of the configuration Pest generates in the directory the command ran in
+  ✓ it treats a classmap directory that carries a dot as a directory
+  ✓ it accepts the configuration argument attached to its short flag
+  ✓ it reads no configuration when the run asks for none
+  ✓ it reads no default configuration when the command line names one
+  ✓ it finds an include path that the configuration names
+  ✓ it matches a submodule that a commit moved
+  ✓ it matches a submodule that holds a declared file
+  ✓ it reads the configuration of the directory the command ran in
+  ✓ it reads a configuration that a directory argument names
+  ✓ it reads the dist name that phpunit tries before the older one
+  ✓ it finds a bootstrap that a single test suite names
+  ✓ it watches the directory before a wildcard that a configuration names
+  ✓ it lists the files of a root that the repository ignores as ignored inputs
+  ✓ it lists the ignored files under a declared root as ignored inputs
+  ✓ it lists an ignored bootstrap file inside vendor as an ignored input
+  ✓ it lists the ignored files under a declared root inside a dot directory
+  ✓ it lists an ignored link to a file but no ignored link to a directory or to nothing
+  ✓ it watches the path that composer resolved for a path repository
+  ✓ it watches the path that composer installed when the project has no lock file
+  ✓ it watches the path that composer installed into a custom vendor directory
+  ✓ it watches the path that composer installed into the vendor directory the run loaded
+  ✓ it watches the installed path and the locked path when they differ
+  ✓ it reads a path that composer resolved as a literal path
+  ✓ it reads the manifest and the lock file that the COMPOSER variable names
+  ✓ it lists the ignored files when git is told to read every pathspec literally
+  - it treats a network path as absolute on Windows → Network paths only exist on Windows.
+  ✓ it reports an ignored repository under a declared root as unverifiable
+  ✓ it finds a root that the repository ignores next to a file whose name looks like a pathspec
+  ✓ it reports no repository that sits in a noise directory under a declared root as unverifiable
+  ✓ it reports a repository under an inner declared root even when an outer root counts it as noise
+  ✓ it reports a root inside an ignored repository as unverifiable
+  ✓ it reads a bootstrap whose name holds a wildcard character as a literal file
+  ✓ it reads a psr-4 directory whose name holds a wildcard character as a literal directory
+  ✓ it reads an include path whose name holds a wildcard character as a literal directory
+  ✓ it reads every path of an include path list
+  ✓ it watches the configuration directory when an include path list starts with a separator
+  ✓ it watches nothing for an empty include path, as PHPUnit adds nothing
+  ✓ it resolves every path of an include path list after the first one from the working directory
+  ✓ it watches the directory before a bracket and a brace path as it is
+  ✓ it watches the directory an escaped brace names
+  ✓ it watches every directory a double star pattern reaches like PHPUnit
+  ✓ it also watches a directory whose real name looks like a pattern
+  ✓ it keeps an existing absolute directory with brackets in its path as it is
+  ✓ it watches the directories a bracket pattern matches even when its literal name also exists
+  ✓ it cuts a path at a brace only when the glob of its reader expands braces
+  ✓ it lists no ignored file of the project itself as an ignored input
+  ✓ it keeps the roots of the run when a test changes the working directory
+  - it keeps the drive letter when it resolves a missing directory against a Windows base → Drive letters exist only on Windows.
+  ✓ it resolves a path that starts with a drive letter against its base outside Windows
+  - it treats a path from the root of the current drive as absolute on Windows → Paths from the root of the current drive exist only on Windows.
+  - it keeps the current drive when it resolves a missing path from the root of that drive → Paths from the root of the current drive exist only on Windows.
+  - it keeps the network share when it resolves a missing directory against a UNC base → UNC paths exist only on Windows.
+  ✓ it reads a leading double slash as the root outside Windows
+
    PASS  Tests\Unit\Plugins\Tia\FileState
   ✓ keysWithPrefix() → it lists keys matching the prefix
   ✓ keysWithPrefix() → it ignores in-flight temporary files from concurrent writes
@@ -2006,6 +2205,11 @@
   ✓ compute() → it fingerprints tracked structural files in a regular clone
   ✓ compute() → it fingerprints tracked structural files inside a linked git worktree
   ✓ compute() → it excludes gitignored untracked files from the fingerprint
+  ✓ compute() → it keeps the command line bootstrap and include path out of a run that sets neither
+  ✓ compute() → it tells a bootstrap whose name looks like an include path apart from a bootstrap and an include path
+  ✓ compute() → it tells a relative include path from the absolute path it names
+  ✓ compute() → it stores an include path whose name is not utf-8 as text json can encode
+  ✓ compute() → it changes when the order of the include path changes and not when its spelling does
 
    PASS  Tests\Unit\Plugins\Tia\Graph
   ✓ shouldRerunStatus() → it re-runs failures and errors, replays successes
@@ -2038,6 +2242,12 @@
   ✓ Laravel boot files → it watches the config and bootstrap files in the Laravel defaults
   ✓ clearResults() → it drops the results of the fallback branch too
   ✓ branch baseline over the fallback → it reads results written after an earlier read
+  ✓ pruneMissingBranches() → it keeps a branch whose name is a number
+  ✓ decode() → it keeps a file of the last run tree whose name is a number
+  ✓ encode() and decode() → it round-trips paths that are not valid UTF-8
+  ✓ encode() and decode() → it lists a branch whose name is not valid UTF-8
+  ✓ legacy schema → it reads a graph of the previous schema without unescaping its strings
+  ✓ legacy schema → it rebuilds a graph of an unknown schema but still lists its branches
 
    PASS  Tests\Unit\Plugins\Tia\IsEnabledForRun
   ✓ does not throw when an integer --random-order-seed is passed as a separate argv element
@@ -2065,11 +2275,25 @@
   ✓ it detects an added or removed non-platform dependency
   ✓ it is independent of package ordering
 
+   PASS  Tests\Unit\Plugins\Tia\NumericInertiaPages
+  ✓ it selects the tests of a changed Inertia page whose name is a number
+  ✓ it keeps an Inertia page whose name is a number after the graph is decoded
+  ✓ it records an Inertia page whose name is a number as a string
+  ✓ it selects the tests of a shared module of an Inertia page whose name is a number
+
+   PASS  Tests\Unit\Plugins\Tia\NumericSourceFileNames
+  ✓ it selects the tests of a changed source file whose name is a number
+  ✓ it selects the tests of a numeric source file after the graph is decoded
+
    PASS  Tests\Unit\Plugins\Tia\NumericTableDependencies
   ✓ it exports numeric table dependencies from the recorder as strings
   ✓ it persists numeric tables as JSON strings and selects only their migration readers after reload
   ✓ it preserves numeric worker tables through payload cleaning union and graph reload
   ✓ it preserves observed and migration added numeric tables when augmenting database tests
+
+   PASS  Tests\Unit\Plugins\Tia\NumericWatchPatterns
+  ✓ it matches a watch pattern whose key is a number
+  ✓ it selects the tests under a watch target whose name is a number
 
    PASS  Tests\Unit\Plugins\Tia\ReadCapture
   ✓ reads → it links a project file the test reads with dataset "file_get_contents"
@@ -2085,22 +2309,51 @@
   ✓ the file wrapper → it is restored when the recorder resets
   ✓ the file wrapper → it passes filesystem operations through while a test records
   ✓ the file wrapper → it writes with LOCK_EX while a test records
+  ✓ the file wrapper → it reports a missing path to the error handler as plain PHP does while a test records
+  ✓ the file wrapper → it reports why an include failed as plain PHP does while a test records
+  ✓ the file wrapper → it keeps no memory for each filesystem call while a test records
+  ✓ the file wrapper → it keeps no memory for each test it records
+  ✓ the file wrapper → it is restored quietly when the test already restored it
+  ✓ the file wrapper → it is restored quietly when the test unregistered it
   ✓ the file wrapper → it reports symlinks as links while a test records with dataset "a link to an existing file"
   ✓ the file wrapper → it reports symlinks as links while a test records with dataset "a dangling link"
   ✓ a wrapper already registered for file:// → it opens reads through it and still links them
   ✓ a wrapper already registered for file:// → it keeps the include flag for the files a test includes
   ✓ a wrapper already registered for file:// → it is registered again after the test
+  ✓ a __call wrapper already registered for file:// → it passes reads, includes and directory listings through it
+  ✓ withoutReadCapture() → it does not link a file matching an excluded glob
+  ✓ withoutReadCapture() → it still links a file outside the excluded globs
+  ✓ withoutReadCapture() → it keeps the file wrapper registered while globs are excluded
+  ✓ withoutReadCapture() → it links every read when the list of globs is empty
+  ✓ withoutReadCapture() → it registers no wrapper and links no read when called without globs
+  ✓ withoutReadCapture() → it keeps the explicit links when called without globs
+  ✓ withoutReadCapture() → it leaves a wrapper already registered for file:// untouched when called without globs
 
-   PASS  Tests\Unit\Plugins\Tia\Recorder
+   WARN  Tests\Unit\Plugins\Tia\Recorder
   ✓ activateLinkTracking() → it tracks tables without a coverage driver
   ✓ activateLinkTracking() → it tracks inertia components without a coverage driver
   ✓ activateLinkTracking() → it tracks linked sources across consecutive tests
   ✓ activateLinkTracking() → it records nothing while inactive
+  - activate() → it keeps xdebug from tracing the vendor directory of the project → Xdebug is not installed.
+  ✓ recordOnly() → it records only the test files it accepts
+  ✓ recordOnly() → it records each test file again after a reset
 
    PASS  Tests\Unit\Plugins\Tia\ResultKey
   ✓ it keys a result per dataset row rather than per method
   ✓ it records assertions against the same per-dataset key
   ✓ it leaves a test without a dataset keyed by class and method
+
+   PASS  Tests\Unit\Plugins\Tia\SourceScope
+  ✓ contains() → it excludes only the files matching the suffix of an excluded directory
+  ✓ contains() → it excludes only the files matching the prefix of an excluded directory
+  ✓ contains() → it excludes every file of an excluded directory without a prefix or suffix
+  ✓ coverageExcludePaths() → it excludes each noise directory of the project that the scope rejects
+  ✓ coverageExcludePaths() → it keeps a noise directory that holds an included directory
+  ✓ coverageExcludePaths() → it keeps a noise directory below an included directory
+  ✓ coverageExcludePaths() → it keeps a noise directory whose name an included directory shares in another case
+  ✓ coverageExcludePaths() → it keeps a noise directory that has a sibling with the same name in another case
+  ✓ coverageExcludePaths() → it keeps each noise directory when an included directory is the project root in another case
+  ✓ coverageExcludePaths() → it keeps a linked noise directory whose target has a sibling with the same name in another case
 
    WARN  Tests\Unit\Plugins\Tia\StaleCoverageLines
   - a remeasured file drops line numbers that the current file no longer has → Coverage is not available
@@ -2108,6 +2361,7 @@
    PASS  Tests\Unit\Plugins\Tia\Storage
   ✓ it uses a project-relative configured directory
   ✓ it uses an absolute configured directory
+  ✓ it keeps the state directory of a project at the repository root
 
    PASS  Tests\Unit\Plugins\Tia\TableExtractor
   ✓ fromSql() → it extracts tables from plain DML
@@ -2220,6 +2474,9 @@
   ✓ it keeps every import a single file component declares with ('default-export-in-line-comment')
   ✓ it keeps every import a single file component declares with ('default-export-in-block-comment')
   ✓ it keeps every import a single file component declares with ('default-export-in-string')
+  ✓ it keeps every import a single file component declares with ('generic-attribute')
+  ✓ it keeps every import a single file component declares with ('generic-attribute-single-quoted')
+  ✓ it keeps every import a single file component declares with ('generic-attribute-before-lang')
   ✓ it reports the script block language so the parser matches it with ('script-setup')
   ✓ it reports the script block language so the parser matches it with ('plain-script-with-default')
   ✓ it reports the script block language so the parser matches it with ('typescript-lang')
@@ -2234,6 +2491,9 @@
   ✓ it reports the script block language so the parser matches it with ('default-export-in-line-comment')
   ✓ it reports the script block language so the parser matches it with ('default-export-in-block-comment')
   ✓ it reports the script block language so the parser matches it with ('default-export-in-string')
+  ✓ it reports the script block language so the parser matches it with ('generic-attribute')
+  ✓ it reports the script block language so the parser matches it with ('generic-attribute-single-quoted')
+  ✓ it reports the script block language so the parser matches it with ('generic-attribute-before-lang')
   ✓ it always leaves a default export for importers to resolve against with ('script-setup')
   ✓ it always leaves a default export for importers to resolve against with ('plain-script-with-default')
   ✓ it always leaves a default export for importers to resolve against with ('typescript-lang')
@@ -2248,6 +2508,12 @@
   ✓ it always leaves a default export for importers to resolve against with ('default-export-in-line-comment')
   ✓ it always leaves a default export for importers to resolve against with ('default-export-in-block-comment')
   ✓ it always leaves a default export for importers to resolve against with ('default-export-in-string')
+  ✓ it always leaves a default export for importers to resolve against with ('generic-attribute')
+  ✓ it always leaves a default export for importers to resolve against with ('generic-attribute-single-quoted')
+  ✓ it always leaves a default export for importers to resolve against with ('generic-attribute-before-lang')
+  ✓ it ends the opening script tag after a quoted attribute that holds a closing angle bracket with ('generic-attribute')
+  ✓ it ends the opening script tag after a quoted attribute that holds a closing angle bracket with ('generic-attribute-single-quoted')
+  ✓ it ends the opening script tag after a quoted attribute that holds a closing angle bracket with ('generic-attribute-before-lang')
   ✓ it does not add a second default export when the block already has one
   ✓ it drops template and style markup that the parser would reject
   ✓ it stubs assets as JS modules so rolldown does not reject them as CSS with ('/app/resources/css/app.css')
@@ -2258,7 +2524,10 @@
   ✓ it ignores a default export that only appears in a comment or string with ('default-export-in-line-comment')
   ✓ it ignores a default export that only appears in a comment or string with ('default-export-in-block-comment')
   ✓ it ignores a default export that only appears in a comment or string with ('default-export-in-string')
+  ✓ it loads the rolldown that Vite+ exposes as vite/rolldown
+  ✓ it finds no rolldown when neither rolldown nor vite/rolldown resolves
   - it bundles a script setup component that mentions export default in a comment → rolldown is not resolvable.
+  - it bundles a generic component whose script tag holds a closing angle bracket → rolldown is not resolvable.
 
    PASS  Tests\Unit\Plugins\Tia\WatchPatterns
   ✓ it keeps the built-in fallbacks enabled by default
@@ -2275,6 +2544,16 @@
   ✓ it retains recorded Inertia dependencies when default watches are disabled
   ✓ it retains recorded migration tables when default watches are disabled
   ✓ it uses custom mappings for an unknown Vue page with defaults disabled
+  ✓ it captures every read by default
+  ✓ it excludes reads of files matching a glob
+  ✓ it matches read globs like watch patterns
+  ✓ it does not exclude a dotfile unless the glob names it
+  ✓ it accumulates read exclusions from repeated calls
+  ✓ it does not turn read capture off for an empty exclusion list
+  ✓ it turns read capture off without a list of globs
+  ✓ it keeps read capture off when globs are added afterwards
+  ✓ it captures reads again on reset
+  ✓ it does not change the default watch fallbacks of an excluded read
 
    PASS  Tests\Unit\Plugins\Tia\WorkerToken
   ✓ prefers the per-process UNIQUE_TEST_TOKEN over the per-slot TEST_TOKEN, so two workers recycled into the same slot get different tokens
@@ -2294,9 +2573,14 @@
   ✓ last → it should return the last element for an array without changing the internal pointer
   ✓ last → it should return the last element for an associative array without changing the internal pointer
   ✓ last → it should return the last element for an mixed key array without changing the internal pointer
+  ✓ stringKeys → it returns every key as a string
 
    PASS  Tests\Unit\Support\Backtrace
   ✓ it gets file name from called file
+
+   PASS  Tests\Unit\Support\ComposerProject
+  ✓ it reads the project root that composer recorded
+  ✓ it falls back to the parent of the vendor directory when composer recorded no install path
 
    PASS  Tests\Unit\Support\Container
   ✓ it exists
@@ -2342,8 +2626,22 @@
   ✓ it ensures the given closures reports the correct class name
   ✓ it ensures the given closures reports the correct class name and suggests the [pest()] function
 
+   PASS  Tests\Unit\Support\Git
+  ✓ it raises a timed out command instead of answering with ('result')
+  ✓ it raises a timed out command instead of answering with ('raw')
+  ✓ it raises a timed out command instead of answering with ('output')
+  ✓ it raises a timed out command instead of answering with ('succeeds')
+
    PASS  Tests\Unit\Support\HigherOrderMessage
   ✓ undefined method exceptions
+
+   PASS  Tests\Unit\Support\InstalledPackages
+  ✓ it finds a package that the project installs
+  ✓ it ignores a package that only a tool bundled in a PHAR installs
+  ✓ it leaves out a development requirement when asked
+  ✓ it reads an installed set that has no install path
+  ✓ it reads the packages that Composer loaded
+  ✓ it is the only class of src that reads Composer packages
 
    PASS  Tests\Unit\Support\Reflection
   ✓ it gets file name from closure
@@ -2431,6 +2729,14 @@
    PASS  Tests\Visual\Collision
   ✓ collision with ([''])
 
+   PASS  Tests\Visual\Dirty
+  ✓ dirty selects paths with spaces and Unicode with dataset "repository root"
+  ✓ dirty selects paths with spaces and Unicode with dataset "project subdirectory"
+  ✓ dirty selects paths with spaces and Unicode with dataset "subdirectory with leading space"
+  ✓ dirty ignores a test removed after staging a modification with dataset "sequential"
+  ✓ dirty ignores a test removed after staging a modification with dataset "parallel"
+  ✓ dirty selects an unresolved test only while its file exists
+
    PASS  Tests\Visual\FailingBoot
   ✓ a failure in the boot files renders only that failure
 
@@ -2441,11 +2747,19 @@
   ✓ junit output
   ✓ junit with parallel
 
+   PASS  Tests\Visual\NestedVendorDirectory
+  ✓ runs with a nested Composer vendor directory with dataset "Composer proxy"
+  ✓ runs with a nested Composer vendor directory with dataset "Composer proxy with workers"
+  ✓ runs with a nested Composer vendor directory with dataset "direct execution with workers"
+
    PASS  Tests\Visual\Parallel
   ✓ parallel
   ✓ a parallel test can extend another test with same name
   ✓ parallel reports invalid datasets as failures
   ✓ parallel lets extensions register event subscribers
+  ✓ sets Laravel parallel flags with dataset "without database options"
+  ✓ sets Laravel parallel flags with dataset "recreate databases"
+  ✓ sets Laravel parallel flags with dataset "drop databases"
   ✓ parallel can have multiple exclude-groups
   ✓ parallel can have multiple groups
   ✓ parallel accepts the options that the workers ignore with ('--no-results')
@@ -2456,14 +2770,127 @@
   ✓ parallel does not record the test run history when asked not to with ('--do-not-record-test-run-history')
   ✓ parallel group-filtered run is not considered empty when a worker ends on a fully filtered file
   ✓ parallel group-filtered run still fails when the selection matches no tests
+  ✓ parallel accepts a path after the option separator
+
+   PASS  Tests\Visual\ParallelIncludePath
+  ✓ parallel resolves requires through the include path with dataset "value in the same argument"
+  ✓ parallel resolves requires through the include path with dataset "value as a separate argument"
+  ✓ parallel resolves requires through the include path with dataset "absolute path"
+  ✓ parallel resolves requires through the include path with dataset "several paths"
+  ✓ parallel resolves requires through the include path with dataset "directory name with an equals sign"
+  ✓ parallel resolves requires through the include path with dataset "absolute directory name with an equals sign"
+  ✓ parallel resolves requires through the include path with dataset "require in the bootstrap file"
+  ✓ parallel resolves requires through the include path with dataset "command line before the XML include path"
+  ✓ parallel resolves requires through the include path with dataset "command line before the XML include path in the bootstrap file"
+  ✓ parallel places the include path before the argument separator
+  ✓ parallel fails to resolve requires without the include path
+
+   PASS  Tests\Visual\ParallelIncludePathLeadingSpace
+  ✓ parallel keeps the leading space of an include path in the same argument as serial phpunit does
+
+   PASS  Tests\Visual\ParallelIncludePathOptionWithLeadingSpace
+  ✓ parallel reads an include path option with a leading space as serial phpunit does
+
+   PASS  Tests\Visual\ParallelIncludePathTrailingSpace
+  ✓ parallel workers keep the trailing space of an include path as serial phpunit does
+
+   PASS  Tests\Visual\ParallelIncludePathWhitespace
+  ✓ parallel accepts an include path of whitespace as serial phpunit does
+
+   PASS  Tests\Visual\ParallelIncludePathWithoutValue
+  ✓ parallel keeps the pest runner when the include path option has no value
 
    PASS  Tests\Visual\ParallelNestedDatasets
   ✓ parallel loads nested datasets from nested directories
 
+   PASS  Tests\Visual\ParallelStopOn
+  ✓ parallel stop-on fixtures run completely without a stop flag with dataset "failure"
+  ✓ parallel stop-on fixtures run completely without a stop flag with dataset "error"
+  ✓ parallel stop-on fixtures run completely without a stop flag with dataset "risky"
+  ✓ parallel stop-on fixtures run completely without a stop flag with dataset "incomplete"
+  ✓ parallel stop-on fixtures run completely without a stop flag with dataset "warning"
+  ✓ parallel stop-on fixtures run completely without a stop flag with dataset "notice"
+  ✓ parallel stop-on fixtures run completely without a stop flag with dataset "deprecation"
+  ✓ parallel stop-on fixtures run completely without a stop flag with dataset "skipped"
+  ✓ parallel honors stop-on flags with worker recycling with dataset "failure" / (0)
+  ✓ parallel honors stop-on flags with worker recycling with dataset "failure" / (1)
+  ✓ parallel honors stop-on flags with worker recycling with dataset "defect" / (0)
+  ✓ parallel honors stop-on flags with worker recycling with dataset "defect" / (1)
+  ✓ parallel honors stop-on flags with worker recycling with dataset "error" / (0)
+  ✓ parallel honors stop-on flags with worker recycling with dataset "error" / (1)
+  ✓ parallel honors stop-on flags with worker recycling with dataset "risky" / (0)
+  ✓ parallel honors stop-on flags with worker recycling with dataset "risky" / (1)
+  ✓ parallel honors stop-on flags with worker recycling with dataset "incomplete" / (0)
+  ✓ parallel honors stop-on flags with worker recycling with dataset "incomplete" / (1)
+  ✓ parallel honors stop-on flags with worker recycling with dataset "warning" / (0)
+  ✓ parallel honors stop-on flags with worker recycling with dataset "warning" / (1)
+  ✓ parallel honors stop-on flags with worker recycling with dataset "notice" / (0)
+  ✓ parallel honors stop-on flags with worker recycling with dataset "notice" / (1)
+  ✓ parallel honors stop-on flags with worker recycling with dataset "deprecation" / (0)
+  ✓ parallel honors stop-on flags with worker recycling with dataset "deprecation" / (1)
+  ✓ parallel honors stop-on flags with worker recycling with dataset "skipped" / (0)
+  ✓ parallel honors stop-on flags with worker recycling with dataset "skipped" / (1)
+  ✓ parallel honors numeric stop-on thresholds with dataset "failure" / (0)
+  ✓ parallel honors numeric stop-on thresholds with dataset "failure" / (1)
+  ✓ parallel honors numeric stop-on thresholds with dataset "defect" / (0)
+  ✓ parallel honors numeric stop-on thresholds with dataset "defect" / (1)
+  ✓ parallel honors numeric stop-on thresholds with dataset "error" / (0)
+  ✓ parallel honors numeric stop-on thresholds with dataset "error" / (1)
+  ✓ parallel honors numeric stop-on thresholds with dataset "risky" / (0)
+  ✓ parallel honors numeric stop-on thresholds with dataset "risky" / (1)
+  ✓ parallel honors numeric stop-on thresholds with dataset "incomplete" / (0)
+  ✓ parallel honors numeric stop-on thresholds with dataset "incomplete" / (1)
+  ✓ parallel honors numeric stop-on thresholds with dataset "warning" / (0)
+  ✓ parallel honors numeric stop-on thresholds with dataset "warning" / (1)
+  ✓ parallel honors numeric stop-on thresholds with dataset "notice" / (0)
+  ✓ parallel honors numeric stop-on thresholds with dataset "notice" / (1)
+  ✓ parallel honors numeric stop-on thresholds with dataset "deprecation" / (0)
+  ✓ parallel honors numeric stop-on thresholds with dataset "deprecation" / (1)
+  ✓ parallel honors numeric stop-on thresholds with dataset "skipped" / (0)
+  ✓ parallel honors numeric stop-on thresholds with dataset "skipped" / (1)
+  ✓ parallel stop-on-defect includes errors warnings and risky tests with ('errors', 'failed', 2)
+  ✓ parallel stop-on-defect includes errors warnings and risky tests with ('warns', 'warning', 0)
+  ✓ parallel stop-on-defect includes errors warnings and risky tests with ('is risky', 'risky', 1)
+  ✓ parallel stop-on-defect allows incomplete and skipped tests with ('is incomplete', 'incomplete')
+  ✓ parallel stop-on-defect allows incomplete and skipped tests with ('is skipped', 'skipped')
+  ✓ parallel does not count the same failure twice with (0)
+  ✓ parallel does not count the same failure twice with (1)
+  ✓ parallel counts issues hidden by the progress output with ('--stop-on-warning', 'has combined issues', 'failed', …)
+  ✓ parallel counts issues hidden by the progress output with ('--stop-on-defect=2', 'has combined issues', 'failed', …)
+  ✓ parallel counts issues hidden by the progress output with ('--stop-on-warning=2', 'has repeated warnings', 'warning', …)
+  ✓ parallel counts issues hidden by the progress output with ('--stop-on-notice=2', 'has repeated notifications', 'notice', …)
+  ✓ parallel stops only on the requested deprecation message with ('user deprecation', 1)
+  ✓ parallel stops only on the requested deprecation message with ('another deprecation', 2)
+  ✓ parallel honors stop-on flags from XML
+  ✓ parallel CLI thresholds override XML stop-on flags
+  ✓ parallel clamps empty and non-positive thresholds like PHPUnit with ('')
+  ✓ parallel clamps empty and non-positive thresholds like PHPUnit with ('0')
+  ✓ parallel clamps empty and non-positive thresholds like PHPUnit with ('-2')
+  ✓ parallel counts a shared issue only once across recycled workers with ('warning', 'shares warning', 'warning')
+  ✓ parallel counts a shared issue only once across recycled workers with ('defect', 'shares warning', 'warning')
+  ✓ parallel counts a shared issue only once across recycled workers with ('notice', 'shares notice', 'notice')
+  ✓ parallel combines stop-on counts from different workers and cleans up their files
+
+   PASS  Tests\Visual\ParallelWorkerAutoload
+  ✓ loads the autoloader of the parent process in a parallel worker
+
+   PASS  Tests\Visual\Shard
+  ✓ an empty shard runs no tests with dataset "sequential"
+  ✓ an empty shard runs no tests with dataset "parallel"
+  ✓ an empty shard runs no tests with dataset "sequential with fail-on-empty-test-suite"
+  ✓ an empty shard runs no tests with dataset "parallel with fail-on-empty-test-suite"
+  ✓ an empty shard lists no tests
+  ✓ a non-empty shard runs its assigned test
+  ✓ shard accepts a path after the option separator
+
    PASS  Tests\Visual\SingleTestOrDirectory
   ✓ allows to run a single test
   ✓ allows to run a directory
+  ✓ allows to run a single test using its namespace
+  ✓ keeps namespace filters unchanged
+  ✓ converts a namespace after the retry flag
   ✓ it disable decorating printer when colors is set to never
+  ✓ allows to run a single test after the option separator
 
    WARN  Tests\Visual\Success
   - visual snapshot of test suite on success
@@ -2471,6 +2898,8 @@
    WARN  Tests\Visual\TeamCity
   - visual snapshot of team city with ('Failure.php')
   - visual snapshot of team city with ('SuccessOnly.php')
+  ✓ preserves TeamCity text in a test filter with dataset "attached value"
+  ✓ preserves TeamCity text in a test filter with dataset "separate value"
 
    WARN  Tests\Visual\Todo
   - todos
@@ -2484,9 +2913,11 @@
 
    WARN  Tests\Visual\Version
   - visual snapshot of help command output
+  ✓ prints information when the tests directory is missing with dataset "help"
+  ✓ prints information when the tests directory is missing with dataset "version"
 
    PASS  Testsexternal\Features\Expect\toMatchSnapshot
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 40 skipped, 1801 passed (3893 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 45 skipped, 2171 passed (4768 assertions)

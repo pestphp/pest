@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Pest\Plugins\Tia;
 
+use Closure;
+use Pest\Support\Arr;
+use Pest\Support\Container;
 use Pest\TestSuite;
 use ReflectionClass;
 
@@ -44,15 +47,32 @@ final class Recorder
 
     private ?SourceScope $sourceScope = null;
 
-    public function activate(): void
+    private bool $coverageFilterApplied = false;
+
+    /** @var (Closure(string): bool)|null */
+    private ?Closure $recordsTestFile = null;
+
+    public function activate(?ConfigurationFile $configuration = null): void
     {
         $this->active = true;
         $this->captureCoverage = true;
+
+        if ($configuration instanceof ConfigurationFile) {
+            $this->restrictCoverageToSourceScope($configuration);
+        }
     }
 
     public function activateLinkTracking(): void
     {
         $this->active = true;
+    }
+
+    /**
+     * @param  Closure(string): bool  $recordsTestFile
+     */
+    public function recordOnly(Closure $recordsTestFile): void
+    {
+        $this->recordsTestFile = $recordsTestFile;
     }
 
     public function isActive(): bool
@@ -101,9 +121,15 @@ final class Recorder
             return;
         }
 
+        if ($this->recordsTestFile instanceof Closure && ! ($this->recordsTestFile)($file)) {
+            return;
+        }
+
         $this->currentTestFile = $file;
 
-        ReadCapture::start($this);
+        if ($this->watchPatterns()->isReadCaptureEnabled()) {
+            ReadCapture::start($this);
+        }
 
         if ($this->classUsesDatabase($className)) {
             $this->perTestUsesDatabase[$file] = true;
@@ -201,7 +227,32 @@ final class Recorder
             return;
         }
 
+        $relative = $this->projectRelative($real);
+
+        if ($relative !== null && $this->watchPatterns()->excludesRead($relative)) {
+            return;
+        }
+
         $this->linkSource($real);
+    }
+
+    private function projectRelative(string $realPath): ?string
+    {
+        $root = rtrim(TestSuite::getInstance()->rootPath, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR;
+
+        if (! str_starts_with($realPath, $root)) {
+            return null;
+        }
+
+        return str_replace(DIRECTORY_SEPARATOR, '/', substr($realPath, strlen($root)));
+    }
+
+    private function watchPatterns(): WatchPatterns
+    {
+        $watchPatterns = Container::getInstance()->get(WatchPatterns::class);
+        assert($watchPatterns instanceof WatchPatterns);
+
+        return $watchPatterns;
     }
 
     private function classUsesDatabase(string $className): bool
@@ -301,7 +352,7 @@ final class Recorder
         $out = [];
 
         foreach ($this->perTestInertiaComponents as $testFile => $components) {
-            $names = array_keys($components);
+            $names = Arr::stringKeys($components);
             sort($names);
             $out[$testFile] = $names;
         }
@@ -382,6 +433,30 @@ final class Recorder
         return $out;
     }
 
+    private function restrictCoverageToSourceScope(ConfigurationFile $configuration): void
+    {
+        if ($this->coverageFilterApplied || ! $this->driverAvailable() || $this->driver !== 'xdebug') {
+            return;
+        }
+
+        $projectRoot = TestSuite::getInstance()->rootPath;
+        $scope = $configuration->sourceScope($projectRoot);
+
+        if (! $scope instanceof SourceScope) {
+            return;
+        }
+
+        $excludedPaths = $scope->coverageExcludePaths($projectRoot);
+
+        if ($excludedPaths === []) {
+            return;
+        }
+
+        \xdebug_set_filter(\XDEBUG_FILTER_CODE_COVERAGE, \XDEBUG_PATH_EXCLUDE, $excludedPaths);
+
+        $this->coverageFilterApplied = true;
+    }
+
     private function sourceScope(): SourceScope
     {
         return $this->sourceScope ??= SourceScope::fromProjectRoot(TestSuite::getInstance()->rootPath);
@@ -391,6 +466,11 @@ final class Recorder
     {
         ReadCapture::stop();
 
+        if ($this->coverageFilterApplied) {
+            \xdebug_set_filter(\XDEBUG_FILTER_CODE_COVERAGE, \XDEBUG_FILTER_NONE, []);
+            $this->coverageFilterApplied = false;
+        }
+
         $this->currentTestFile = null;
         $this->perTestFiles = [];
         $this->perTestTables = [];
@@ -399,6 +479,7 @@ final class Recorder
         $this->classFileCache = [];
         $this->classUsesDatabaseCache = [];
         $this->sourceScope = null;
+        $this->recordsTestFile = null;
         $this->active = false;
         $this->captureCoverage = false;
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Pest\Plugins\Tia;
 
 use Pest\Plugins\Tia\Contracts\WatchDefault;
+use Pest\Support\Arr;
 use Pest\TestSuite;
 
 /**
@@ -42,6 +43,13 @@ final class WatchPatterns
     private array $excludedDefaultPatterns = [];
 
     private bool $defaultsEnabled = true;
+
+    /**
+     * @var list<string>
+     */
+    private array $excludedReadPatterns = [];
+
+    private bool $readCaptureEnabled = true;
 
     /**
      * @var array<string, array{include: string, excludes: array<int, string>, allowDotfiles: bool}>
@@ -111,6 +119,39 @@ final class WatchPatterns
     }
 
     /**
+     * @param  list<string>|null  $patterns
+     */
+    public function excludeReads(?array $patterns = null): void
+    {
+        if ($patterns === null) {
+            $this->readCaptureEnabled = false;
+
+            return;
+        }
+
+        $this->excludedReadPatterns = array_values(array_unique([
+            ...$this->excludedReadPatterns,
+            ...$patterns,
+        ]));
+    }
+
+    public function isReadCaptureEnabled(): bool
+    {
+        return $this->readCaptureEnabled;
+    }
+
+    /**
+     * @param  string  $file  Project-relative path.
+     */
+    public function excludesRead(string $file): bool
+    {
+        return array_any(
+            $this->excludedReadPatterns,
+            fn (string $pattern): bool => $this->keyMatches($pattern, $file),
+        );
+    }
+
+    /**
      * @param  string  $projectRoot  Absolute path.
      * @param  array<int, string>  $changedFiles  Project-relative paths.
      * @return array<int, string> Project-relative test dirs/files.
@@ -133,7 +174,7 @@ final class WatchPatterns
             }
         }
 
-        return array_keys($matched);
+        return Arr::stringKeys($matched);
     }
 
     /**
@@ -144,17 +185,17 @@ final class WatchPatterns
     {
         $matched = [];
 
-        foreach ($patterns as $key => $dirs) {
+        foreach (Arr::stringKeys($patterns) as $key) {
             if (! $this->keyMatches($key, $file)) {
                 continue;
             }
 
-            foreach ($dirs as $dir) {
+            foreach ($patterns[$key] as $dir) {
                 $matched[$dir] = true;
             }
         }
 
-        return array_keys($matched);
+        return Arr::stringKeys($matched);
     }
 
     private function usesDefaultsFor(string $file): bool
@@ -279,6 +320,8 @@ final class WatchPatterns
         $this->defaultPatterns = [];
         $this->excludedDefaultPatterns = [];
         $this->defaultsEnabled = true;
+        $this->excludedReadPatterns = [];
+        $this->readCaptureEnabled = true;
         $this->parsed = [];
         $this->enabled = false;
         $this->locally = false;

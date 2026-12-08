@@ -2,8 +2,12 @@
 
 declare(strict_types=1);
 
+use Pest\Plugins\Tia\Configuration;
 use Pest\Plugins\Tia\ReadCapture;
 use Pest\Plugins\Tia\Recorder;
+use Pest\Plugins\Tia\WatchPatterns;
+use Pest\Support\Container;
+use Tests\Fixtures\Tia\CallForwardingFileWrapper;
 use Tests\Fixtures\Tia\LoggingFileWrapper;
 
 /**
@@ -202,6 +206,145 @@ describe('the file wrapper', function (): void {
         }
     });
 
+    it('reports a missing path to the error handler as plain PHP does while a test records', function (): void {
+        $missing = sys_get_temp_dir().DIRECTORY_SEPARATOR.'pest-read-capture-missing-'.bin2hex(random_bytes(8));
+        $warnings = [];
+        $results = [];
+
+        set_error_handler(function (int $level, string $message) use (&$warnings): bool {
+            $warnings[] = $message;
+
+            return true;
+        });
+
+        try {
+            tiaReadCaptureLinks(function () use ($missing, &$warnings, &$results): void {
+                clearstatcache();
+
+                $results['quiet'] = [file_exists($missing), is_file($missing), is_dir($missing), is_link($missing)];
+                $results['warnings after quiet probes'] = count($warnings);
+
+                $results['stat'] = stat($missing);
+                $results['warnings after stat'] = count($warnings);
+            });
+        } finally {
+            restore_error_handler();
+        }
+
+        expect($results)->toBe([
+            'quiet' => [false, false, false, false],
+            'warnings after quiet probes' => 0,
+            'stat' => false,
+            'warnings after stat' => 1,
+        ]);
+    });
+
+    it('reports why an include failed as plain PHP does while a test records', function (): void {
+        $missing = sys_get_temp_dir().DIRECTORY_SEPARATOR.'pest-read-capture-missing-'.bin2hex(random_bytes(8)).'.php';
+        $results = [];
+        $errorReporting = error_reporting(E_ALL);
+
+        set_error_handler(function (int $level, string $message, string $file, int $line): bool {
+            if ((error_reporting() & $level) === 0) {
+                return false;
+            }
+
+            throw new ErrorException($message, 0, $level, $file, $line);
+        });
+
+        try {
+            tiaReadCaptureLinks(function () use ($missing, &$results): void {
+                try {
+                    include $missing;
+                } catch (ErrorException $exception) {
+                    $results['include'] = str_contains($exception->getMessage(), 'No such file or directory');
+                }
+
+                $results['silenced include'] = @include $missing;
+            });
+        } finally {
+            restore_error_handler();
+            error_reporting($errorReporting);
+        }
+
+        expect($results)->toBe([
+            'include' => true,
+            'silenced include' => false,
+        ]);
+    });
+
+    it('keeps no memory for each filesystem call while a test records', function (): void {
+        $growth = 0;
+
+        tiaReadCaptureLinks(function () use (&$growth): void {
+            fclose(fopen(__FILE__, 'rb'));
+
+            $before = memory_get_usage();
+
+            for ($i = 0; $i < 10_000; $i++) {
+                fclose(fopen(__FILE__, 'rb'));
+            }
+
+            $growth = memory_get_usage() - $before;
+        });
+
+        expect($growth)->toBeLessThan(100_000);
+    });
+
+    it('keeps no memory for each test it records', function (): void {
+        tiaReadCaptureLinks(fn (): bool => true);
+
+        $before = memory_get_usage();
+
+        for ($i = 0; $i < 5_000; $i++) {
+            tiaReadCaptureLinks(fn (): bool => true);
+        }
+
+        expect(memory_get_usage() - $before)->toBeLessThan(100_000);
+    });
+
+    it('is restored quietly when the test already restored it', function (): void {
+        $errors = [];
+
+        set_error_handler(function (int $level, string $message) use (&$errors): bool {
+            $errors[] = $message;
+
+            return true;
+        });
+
+        try {
+            tiaReadCaptureLinks(fn (): bool => stream_wrapper_restore('file'));
+        } finally {
+            restore_error_handler();
+        }
+
+        expect($errors)->toBeEmpty()
+            ->and(tiaReadCaptureWrapperType())->toBe('plainfile');
+    });
+
+    it('is restored quietly when the test unregistered it', function (): void {
+        $errors = [];
+
+        set_error_handler(function (int $level, string $message) use (&$errors): bool {
+            $errors[] = $message;
+
+            return true;
+        });
+
+        try {
+            tiaReadCaptureLinks(fn (): bool => stream_wrapper_unregister('file'));
+        } finally {
+            restore_error_handler();
+
+            if (! in_array('file', stream_get_wrappers(), true)) {
+                stream_wrapper_restore('file');
+            }
+        }
+
+        expect($errors)->toBeEmpty()
+            ->and(tiaReadCaptureWrapperType())->toBe('plainfile');
+    });
+
     it('reports symlinks as links while a test records', function (bool $targetExists, bool $expectedExists): void {
         $directory = sys_get_temp_dir().DIRECTORY_SEPARATOR.'pest-read-capture-'.bin2hex(random_bytes(8));
         mkdir($directory);
@@ -292,5 +435,136 @@ describe('a wrapper already registered for file://', function (): void {
 
         expect($during)->toBe(ReadCapture::class)
             ->and(tiaReadCaptureWrapperClass())->toBe(LoggingFileWrapper::class);
+    });
+});
+
+describe('a __call wrapper already registered for file://', function (): void {
+    beforeEach(function (): void {
+        CallForwardingFileWrapper::enable();
+    });
+
+    afterEach(function (): void {
+        CallForwardingFileWrapper::disable();
+    });
+
+    it('passes reads, includes and directory listings through it', function (): void {
+        $source = (string) realpath(dirname(__DIR__, 4).'/src/Plugins/Tia/ReadCapture.php');
+        $path = __DIR__.'/read-capture-'.bin2hex(random_bytes(8)).'.php';
+        file_put_contents($path, "<?php\n\nreturn 1;\n");
+
+        $results = [];
+
+        try {
+            $links = tiaReadCaptureLinks(function () use ($source, $path, &$results): void {
+                $results['read'] = file_get_contents($source) !== '';
+                $results['include'] = require $path;
+                $results['scandir'] = in_array(basename($path), (array) scandir(__DIR__), true);
+            });
+        } finally {
+            @unlink($path);
+        }
+
+        expect($results)->toBe([
+            'read' => true,
+            'include' => 1,
+            'scandir' => true,
+        ])->and($links)->toBe([$source]);
+    });
+});
+
+describe('withoutReadCapture()', function (): void {
+    beforeEach(function (): void {
+        Container::getInstance()->add(WatchPatterns::class, new WatchPatterns);
+
+        $this->excluded = (string) realpath(dirname(__DIR__, 4).'/src/Plugins/Tia/ReadCapture.php');
+        $this->kept = (string) realpath(dirname(__DIR__, 4).'/src/Plugins/Tia/Recorder.php');
+    });
+
+    afterEach(function (): void {
+        Container::getInstance()->add(WatchPatterns::class, new WatchPatterns);
+    });
+
+    it('does not link a file matching an excluded glob', function (): void {
+        (new Configuration)->withoutReadCapture(['src/Plugins/Tia/Read*.php']);
+
+        expect(tiaReadCaptureLinks(fn (): string|false => file_get_contents($this->excluded)))->toBeEmpty();
+    });
+
+    it('still links a file outside the excluded globs', function (): void {
+        (new Configuration)->withoutReadCapture(['src/Plugins/Tia/Read*.php']);
+
+        $links = tiaReadCaptureLinks(function (): void {
+            file_get_contents($this->excluded);
+            file_get_contents($this->kept);
+        });
+
+        expect($links)->toBe([$this->kept]);
+    });
+
+    it('keeps the file wrapper registered while globs are excluded', function (): void {
+        (new Configuration)->withoutReadCapture(['src/Plugins/Tia/Read*.php']);
+
+        $during = '';
+
+        tiaReadCaptureLinks(function () use (&$during): void {
+            $during = tiaReadCaptureWrapperType();
+        });
+
+        expect($during)->toBe('user-space');
+    });
+
+    it('links every read when the list of globs is empty', function (): void {
+        (new Configuration)->withoutReadCapture([]);
+
+        expect(tiaReadCaptureLinks(fn (): string|false => file_get_contents($this->excluded)))->toBe([$this->excluded]);
+    });
+
+    it('registers no wrapper and links no read when called without globs', function (): void {
+        (new Configuration)->withoutReadCapture();
+
+        $during = '';
+
+        $links = tiaReadCaptureLinks(function () use (&$during): void {
+            $during = tiaReadCaptureWrapperType();
+            file_get_contents($this->kept);
+        });
+
+        expect($during)->toBe('plainfile')
+            ->and($links)->toBeEmpty()
+            ->and(tiaReadCaptureWrapperType())->toBe('plainfile');
+    });
+
+    it('keeps the explicit links when called without globs', function (): void {
+        (new Configuration)->withoutReadCapture();
+
+        $recorder = new Recorder;
+        $recorder->activateLinkTracking();
+
+        $recorder->beginTest('Some\Missing\TestClass', 'it links', '/project/tests/Feature/LinksTest.php');
+        $recorder->linkSource('/project/resources/views/welcome.blade.php');
+        $recorder->endTest();
+
+        expect($recorder->perTestFiles())
+            ->toBe(['/project/tests/Feature/LinksTest.php' => ['/project/resources/views/welcome.blade.php']]);
+    });
+
+    it('leaves a wrapper already registered for file:// untouched when called without globs', function (): void {
+        (new Configuration)->withoutReadCapture();
+
+        LoggingFileWrapper::enable();
+
+        try {
+            $during = null;
+
+            $links = tiaReadCaptureLinks(function () use (&$during): void {
+                $during = tiaReadCaptureWrapperClass();
+                file_get_contents($this->kept);
+            });
+        } finally {
+            LoggingFileWrapper::disable();
+        }
+
+        expect($during)->toBe(LoggingFileWrapper::class)
+            ->and($links)->toBeEmpty();
     });
 });

@@ -4,7 +4,7 @@ use Symfony\Component\Process\Process;
 
 $run = function (): ?string {
     $process = new Process(
-        array_merge(['php', 'bin/pest', '--parallel', '--processes=3'], func_get_args()),
+        array_merge(['php', '-d', 'memory_limit=512M', 'bin/pest', '--parallel', '--processes=3', '--passthru-php=-d memory_limit=512M'], func_get_args()),
         dirname(__DIR__, 2),
         ['COLLISION_PRINTER' => 'DefaultPrinter', 'COLLISION_IGNORE_DURATION' => 'true', 'PAO_DISABLE' => '1'],
     );
@@ -21,7 +21,7 @@ test('parallel', function () use ($run): void {
     $output = implode("\n", array_slice(explode("\n", (string) $output), -10));
     $profileOutput = $run('tests/Fixtures/Suites/SuccessOnly.php', '--profile');
 
-    $expected = '2 deprecated, 4 warnings, 5 incomplete, 3 notices, 40 todos, 32 skipped, 1772 passed (3815 assertions)';
+    $expected = '2 deprecated, 4 warnings, 5 incomplete, 3 notices, 40 todos, 39 skipped, 2066 passed (4278 assertions)';
 
     expect($output)
         ->toContain("Tests:    {$expected}")
@@ -58,6 +58,31 @@ test('parallel lets extensions register event subscribers', function (): void {
         ->not->toContain('failed')
         ->toContain('Parallel: 2 processes');
 })->skipOnWindows();
+
+test('sets Laravel parallel flags', function (array $options, array $databaseFlags): void {
+    $process = new Process(
+        [PHP_BINARY, '-d', 'auto_prepend_file=', 'tests/Fixtures/Suites/ParallelLaravelFlags.php', '--parallel', ...$options],
+        dirname(__DIR__, 2),
+        [
+            'LARAVEL_PARALLEL_TESTING' => false,
+            'LARAVEL_PARALLEL_TESTING_RECREATE_DATABASES' => false,
+            'LARAVEL_PARALLEL_TESTING_DROP_DATABASES' => false,
+        ],
+    );
+
+    $process->mustRun();
+
+    $expectedFlags = ['LARAVEL_PARALLEL_TESTING', ...$databaseFlags];
+
+    expect(json_decode($process->getOutput(), true, flags: JSON_THROW_ON_ERROR))->toBe([
+        'server' => $expectedFlags,
+        'env' => $expectedFlags,
+    ]);
+})->with([
+    'without database options' => [[], []],
+    'recreate databases' => [['--recreate-databases'], ['LARAVEL_PARALLEL_TESTING_RECREATE_DATABASES']],
+    'drop databases' => [['--drop-databases'], ['LARAVEL_PARALLEL_TESTING_DROP_DATABASES']],
+]);
 
 test('parallel can have multiple exclude-groups', function () use ($run): void {
     $singleExclude = $run('--exclude-group=integration');
@@ -136,4 +161,10 @@ test('parallel group-filtered run still fails when the selection matches no test
 
     expect(removeAnsiEscapeSequences($process->getOutput()))->toContain('No tests found.')
         ->and($process->getExitCode())->toBe(1);
+})->skipOnWindows();
+
+test('parallel accepts a path after the option separator', function () use ($run): void {
+    expect($run('--', 'tests/Fixtures/ExampleTest.php'))
+        ->toContain('Tests:    1 passed (1 assertions)')
+        ->toContain('Parallel: 3 processes');
 })->skipOnWindows();
