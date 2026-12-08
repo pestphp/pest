@@ -67,6 +67,42 @@ final readonly class OppositeExpectation
     }
 
     /**
+     * @return Expectation<TValue>
+     */
+    public function toContain(mixed ...$needles): Expectation
+    {
+        foreach ($needles as $needle) {
+            try {
+                $this->original->toContain($needle);
+            } catch (ExpectationFailedException|AssertionFailedError) {
+                continue;
+            }
+
+            $this->throwExpectationFailedException('toContain', [$needle]);
+        }
+
+        return $this->original;
+    }
+
+    /**
+     * @return Expectation<TValue>
+     */
+    public function toContainEqual(mixed ...$needles): Expectation
+    {
+        foreach ($needles as $needle) {
+            try {
+                $this->original->toContainEqual($needle);
+            } catch (ExpectationFailedException|AssertionFailedError) {
+                continue;
+            }
+
+            $this->throwExpectationFailedException('toContainEqual', [$needle]);
+        }
+
+        return $this->original;
+    }
+
+    /**
      * @param  array<int, string>|string  $targets
      */
     public function toUse(array|string $targets): ArchExpectation
