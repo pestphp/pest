@@ -100,6 +100,31 @@ final readonly class Fingerprint
     /**
      * @param  array<string, mixed>  $stored
      * @param  array<string, mixed>  $current
+     */
+    public static function onlyNodeLockfileDrifted(array $stored, array $current): bool
+    {
+        $storedStructural = self::structuralOnly($stored);
+        $currentStructural = self::structuralOnly($current);
+
+        if (! array_key_exists('package_lock', $storedStructural) || ! array_key_exists('package_lock', $currentStructural)) {
+            return false;
+        }
+
+        if ($storedStructural['package_lock'] === $currentStructural['package_lock']) {
+            return false;
+        }
+
+        unset($storedStructural['package_lock'], $currentStructural['package_lock']);
+
+        ksort($storedStructural);
+        ksort($currentStructural);
+
+        return $storedStructural === $currentStructural;
+    }
+
+    /**
+     * @param  array<string, mixed>  $stored
+     * @param  array<string, mixed>  $current
      * @return list<string>
      */
     public static function structuralDrift(array $stored, array $current): array

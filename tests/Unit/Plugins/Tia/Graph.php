@@ -486,3 +486,58 @@ describe('legacy schema', function (): void {
             ->and(Graph::branchesIn('{"schema":99,"baselines":{"master":{}}}'))->toBe(['master']);
     });
 });
+
+describe('affectedByNodeDependencies()', function (): void {
+    beforeEach(function (): void {
+        $this->projectRoot = realpath(sys_get_temp_dir()).'/pest-tia-graph-'.bin2hex(random_bytes(4));
+        mkdir($this->projectRoot.'/tests/Browser', 0755, true);
+
+        $this->watchPatterns = new WatchPatterns;
+        Container::getInstance()->add(WatchPatterns::class, $this->watchPatterns);
+
+        $this->graph = new Graph($this->projectRoot);
+        $this->graph->link('tests/Browser/PageTest.php', 'app/Page.php');
+        $this->graph->link('tests/Feature/DashboardTest.php', 'app/Dashboard.php');
+        $this->graph->link('tests/Unit/MathTest.php', 'app/Math.php');
+        $this->graph->replaceTestInertiaComponents(['tests/Feature/DashboardTest.php' => ['Dashboard']]);
+    });
+
+    afterEach(function (): void {
+        @rmdir($this->projectRoot.'/tests/Browser');
+        @rmdir($this->projectRoot.'/tests');
+        @rmdir($this->projectRoot);
+
+        Container::getInstance()->add(WatchPatterns::class, new WatchPatterns);
+    });
+
+    it('selects every Inertia test and every browser test, not PHP-only tests', function (): void {
+        $this->watchPatterns->useDefaults($this->projectRoot);
+
+        $affected = $this->graph->affectedByNodeDependencies();
+        sort($affected);
+
+        expect($affected)->toBe(['tests/Browser/PageTest.php', 'tests/Feature/DashboardTest.php']);
+    });
+
+    it('knows which tests run the bundle only while the Browser defaults apply', function (?array $excluded, bool $knows): void {
+        $this->watchPatterns->useDefaults($this->projectRoot);
+
+        if ($excluded !== []) {
+            $this->watchPatterns->excludeDefaults($excluded);
+        }
+
+        expect($this->watchPatterns->knowsNodeDependentTests())->toBe($knows);
+    })->with([
+        'defaults on' => [[], true],
+        'defaults off' => [null, false],
+        'a Browser glob excluded' => [['resources/js/**'], false],
+        'an unrelated glob excluded' => [['.env.testing'], true],
+    ]);
+
+    it('selects only Inertia tests when default watch patterns are disabled', function (): void {
+        $this->watchPatterns->useDefaults($this->projectRoot);
+        $this->watchPatterns->excludeDefaults();
+
+        expect($this->graph->affectedByNodeDependencies())->toBe(['tests/Feature/DashboardTest.php']);
+    });
+});
