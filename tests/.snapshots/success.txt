@@ -921,6 +921,10 @@
   ✓ not failures
   ✓ not failures with multiple needles (all failing)
   ✓ not failures with multiple needles (some failing)
+  ✓ not passes with multiple needles
+  ✓ not failures with multiple needles (one failing)
+  ✓ not failures with multiple needles on strings (one failing)
+  ✓ not failures without needles
 
    PASS  Tests\Features\Expect\toContainEqual
   ✓ passes arrays
@@ -931,6 +935,9 @@
   ✓ not failures
   ✓ not failures with multiple needles (all failing)
   ✓ not failures with multiple needles (some failing)
+  ✓ not passes with multiple needles
+  ✓ not failures with multiple needles (one failing)
+  ✓ not failures without needles
 
    PASS  Tests\Features\Expect\toContainOnlyInstancesOf
   ✓ pass
@@ -2967,4 +2974,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 47 skipped, 2216 passed (4844 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 47 skipped, 2223 passed (4864 assertions)

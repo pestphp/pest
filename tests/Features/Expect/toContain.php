@@ -47,3 +47,19 @@ test('not failures with multiple needles (all failing)', function (): void {
 test('not failures with multiple needles (some failing)', function (): void {
     expect([1, 2, 42])->not->toContain(42, 1);
 })->throws(ExpectationFailedException::class);
+
+test('not passes with multiple needles', function (): void {
+    expect([1, 2, 42])->not->toContain(3, 4);
+});
+
+test('not failures with multiple needles (one failing)', function (): void {
+    expect([1, 2, 42])->not->toContain(3, 42);
+})->throws(ExpectationFailedException::class, 'not to contain 42');
+
+test('not failures with multiple needles on strings (one failing)', function (): void {
+    expect('Nuno')->not->toContain('zz', 'Nu');
+})->throws(ExpectationFailedException::class, "not to contain 'Nu'");
+
+test('not failures without needles', function (): void {
+    expect([1, 2, 42])->not->toContain();
+})->throws(ExpectationFailedException::class, 'not to contain .');
