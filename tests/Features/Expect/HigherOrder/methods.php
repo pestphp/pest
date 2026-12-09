@@ -135,6 +135,9 @@ class HasMethods
         ];
     }
 
+    /**
+     * @return array<int, array<string, int|string>>
+     */
     public function books(): array
     {
         return [
