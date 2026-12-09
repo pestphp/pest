@@ -629,6 +629,10 @@ final class ExternalSources
             self::declareLiteral($declarations, $projectRoot, $url, true);
         }
 
+        foreach (self::linkedPackageDirectories($projectRoot, $manifest) as $directory) {
+            self::declareLiteral($declarations, $projectRoot, $directory, true);
+        }
+
         return $declarations;
     }
 
@@ -738,6 +742,35 @@ final class ExternalSources
         }
 
         return Arr::stringKeys($urls);
+    }
+
+    /**
+     * @param  array<mixed>  $manifest
+     * @return array<int, string>
+     */
+    private static function linkedPackageDirectories(string $projectRoot, array $manifest): array
+    {
+        $directories = [];
+
+        foreach (self::vendorDirectories($projectRoot, $manifest) as $vendorDirectory) {
+            $installed = self::decodeJson($vendorDirectory.DIRECTORY_SEPARATOR.'composer'.DIRECTORY_SEPARATOR.'installed.json') ?? [];
+
+            foreach (self::listOf(array_key_exists('packages', $installed) ? $installed['packages'] : $installed) as $package) {
+                $installPath = is_array($package) ? ($package['install-path'] ?? null) : null;
+
+                if (! is_string($installPath) || $installPath === '') {
+                    continue;
+                }
+
+                $directory = rtrim($vendorDirectory.DIRECTORY_SEPARATOR.'composer'.DIRECTORY_SEPARATOR.$installPath, '/\\');
+
+                if (is_link($directory)) {
+                    $directories[$directory] = true;
+                }
+            }
+        }
+
+        return Arr::stringKeys($directories);
     }
 
     /**
