@@ -783,6 +783,8 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
             && ! $this->forceRefetch
             && (string) Parallel::getGlobal(self::RECORDING_GLOBAL) !== '1'
             && (string) Parallel::getGlobal(self::REPLAYING_GLOBAL) !== '1') {
+            $this->snapshotTestResults();
+
             return $exitCode;
         }
 

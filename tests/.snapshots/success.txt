@@ -1659,6 +1659,7 @@
   ✓ a "describe" group of tests → it allows performing no expectations without being risky
 
    PASS  Tests\Features\Tia
+  ✓ it does not write a TIA graph on a plain run
   ✓ it does not run user hooks when replaying cached skipped and incomplete results
 
    PASS  Tests\Features\Ticket
@@ -2967,4 +2968,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 47 skipped, 2216 passed (4844 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 47 skipped, 2217 passed (4846 assertions)
