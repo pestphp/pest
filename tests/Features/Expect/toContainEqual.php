@@ -43,3 +43,7 @@ test('not passes with multiple needles', function (): void {
 test('not failures with multiple needles (one failing)', function (): void {
     expect([1, 2, 42])->not->toContainEqual('3', '42');
 })->throws(ExpectationFailedException::class, "not to contain equal '42'");
+
+test('not failures without needles', function (): void {
+    expect([1, 2, 42])->not->toContainEqual();
+})->throws(ExpectationFailedException::class, 'not to contain equal .');
