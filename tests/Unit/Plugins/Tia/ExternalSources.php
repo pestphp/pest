@@ -803,6 +803,60 @@ it('reads a path that composer resolved as a literal path', function (): void {
     expect(ExternalSources::rootsFor($repository['project']))->toBe(['packages/odd?/']);
 })->skipOnWindows();
 
+/**
+ * @param  array{root: string, project: string}  $repository
+ */
+function tiaInstalledPackage(array $repository, string $target): void
+{
+    mkdir($repository['project'].'/vendor/composer', 0755, true);
+    mkdir($repository['project'].'/vendor/acme', 0755, true);
+    file_put_contents($repository['project'].'/vendor/composer/installed.json', (string) json_encode([
+        'packages' => [['name' => 'acme/shared', 'dist' => ['type' => 'zip', 'url' => 'https://example.com/shared.zip'], 'install-path' => '../acme/shared']],
+    ]));
+
+    symlink($target, $repository['project'].'/vendor/acme/shared');
+
+    ExternalSources::flush();
+}
+
+it('watches a package that the vendor directory links to a checkout in the repository', function (): void {
+    $repository = tiaExternalRepository();
+
+    tiaInstalledPackage($repository, $repository['root'].'/packages/shared');
+
+    expect(ExternalSources::rootsFor($repository['project']))->toBe(['packages/shared/'])
+        ->and(ExternalSources::matching($repository['project'], ['packages/shared/src/Shared.php']))
+        ->toBe(['packages/shared/src/Shared.php']);
+})->skipOnWindows();
+
+it('reports a package that the vendor directory links outside the repository as unverifiable', function (): void {
+    $repository = tiaExternalRepository();
+
+    $checkout = sys_get_temp_dir().DIRECTORY_SEPARATOR.'pest-tia-checkout-'.bin2hex(random_bytes(8));
+    mkdir($checkout.'/src', 0755, true);
+    tiaExternalRoots($checkout);
+
+    tiaInstalledPackage($repository, $checkout);
+
+    expect(ExternalSources::rootsFor($repository['project']))->toBeEmpty()
+        ->and(ExternalSources::unverifiable($repository['project']))->toBe([(string) realpath($checkout)]);
+})->skipOnWindows();
+
+it('keeps an installed package that is no link out of the roots', function (): void {
+    $repository = tiaExternalRepository();
+
+    mkdir($repository['project'].'/vendor/composer', 0755, true);
+    mkdir($repository['project'].'/vendor/acme/shared/src', 0755, true);
+    file_put_contents($repository['project'].'/vendor/composer/installed.json', (string) json_encode([
+        'packages' => [['name' => 'acme/shared', 'dist' => ['type' => 'zip', 'url' => 'https://example.com/shared.zip'], 'install-path' => '../acme/shared']],
+    ]));
+
+    ExternalSources::flush();
+
+    expect(ExternalSources::rootsFor($repository['project']))->toBeEmpty()
+        ->and(ExternalSources::unverifiable($repository['project']))->toBeEmpty();
+})->skipOnWindows();
+
 it('reads the manifest and the lock file that the COMPOSER variable names', function (): void {
     $repository = tiaExternalRepository();
 
