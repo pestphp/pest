@@ -773,17 +773,15 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
             return $exitCode;
         }
 
-        if ($this->resultsOnlyWrites) {
-            $this->snapshotTestResults(complete: false);
-
-            return $exitCode;
-        }
-
         if (! $this->tiaEnabled
             && ! $this->forceRefetch
             && (string) Parallel::getGlobal(self::RECORDING_GLOBAL) !== '1'
             && (string) Parallel::getGlobal(self::REPLAYING_GLOBAL) !== '1') {
-            $this->snapshotTestResults();
+            return $exitCode;
+        }
+
+        if ($this->resultsOnlyWrites) {
+            $this->snapshotTestResults(complete: false);
 
             return $exitCode;
         }
