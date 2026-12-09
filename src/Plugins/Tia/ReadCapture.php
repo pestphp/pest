@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Pest\Plugins\Tia;
 
 use Closure;
+use RuntimeException;
 
 /**
  * @internal
@@ -299,10 +300,16 @@ final class ReadCapture
     public function url_stat(string $path, int $flags): array|false
     {
         return $this->withOriginalWrapper(function () use ($path, $flags): array|false {
+            if (self::$previousWrapper !== null) {
+                return $this->statThroughPreviousWrapper(self::$previousWrapper, $path, $flags);
+            }
+
             set_error_handler(static fn (): bool => true);
 
             try {
                 return ($flags & STREAM_URL_STAT_LINK) !== 0 ? lstat($path) : stat($path);
+            } catch (RuntimeException) {
+                return false;
             } finally {
                 restore_error_handler();
             }
@@ -353,6 +360,27 @@ final class ReadCapture
         }
 
         return $wrapper;
+    }
+
+    /**
+     * @param  class-string  $wrapperClass
+     * @return array<int|string, int>|false
+     */
+    private function statThroughPreviousWrapper(string $wrapperClass, string $path, int $flags): array|false
+    {
+        $wrapper = new $wrapperClass;
+
+        if (property_exists($wrapper, 'context')) {
+            $wrapper->context = $this->context;
+        }
+
+        if (! is_callable([$wrapper, 'url_stat'])) {
+            return false;
+        }
+
+        $stat = $wrapper->url_stat($path, $flags);
+
+        return is_array($stat) ? $stat : false;
     }
 
     private function isRead(string $mode, int $options): bool
