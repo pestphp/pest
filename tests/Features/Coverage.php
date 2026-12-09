@@ -77,6 +77,9 @@ it('strips blocked report flags and warns when --shard is used', function (): vo
 it('generates coverage based on file input', function (): void {
     expect(Coverage::getMissingCoverage(new class
     {
+        /**
+         * @return array<int, string[]|null>
+         */
         public function lineCoverageData(): array
         {
             return [
