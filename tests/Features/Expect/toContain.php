@@ -59,3 +59,7 @@ test('not failures with multiple needles (one failing)', function (): void {
 test('not failures with multiple needles on strings (one failing)', function (): void {
     expect('Nuno')->not->toContain('zz', 'Nu');
 })->throws(ExpectationFailedException::class, "not to contain 'Nu'");
+
+test('not failures without needles', function (): void {
+    expect([1, 2, 42])->not->toContain();
+})->throws(ExpectationFailedException::class, 'not to contain .');

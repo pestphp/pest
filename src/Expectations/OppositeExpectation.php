@@ -71,6 +71,10 @@ final readonly class OppositeExpectation
      */
     public function toContain(mixed ...$needles): Expectation
     {
+        if ($needles === []) {
+            return $this->__call('toContain', $needles);
+        }
+
         foreach ($needles as $needle) {
             try {
                 $this->original->toContain($needle);
@@ -89,6 +93,10 @@ final readonly class OppositeExpectation
      */
     public function toContainEqual(mixed ...$needles): Expectation
     {
+        if ($needles === []) {
+            return $this->__call('toContainEqual', $needles);
+        }
+
         foreach ($needles as $needle) {
             try {
                 $this->original->toContainEqual($needle);
