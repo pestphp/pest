@@ -43,7 +43,7 @@ it('does not write a TIA graph on a plain run', function (): void {
             }
         }
 
-        expect($written)->toBe([]);
+        expect($written)->toBeEmpty();
     } finally {
         $paths = new RecursiveIteratorIterator(
             new RecursiveDirectoryIterator($home, FilesystemIterator::SKIP_DOTS),
