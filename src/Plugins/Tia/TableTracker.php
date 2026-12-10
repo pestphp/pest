@@ -13,6 +13,8 @@ final class TableTracker
 
     private const string MARKER = 'pest.tia.table-tracker-armed';
 
+    private const string REFRESH_DATABASE_STATE = '\\Illuminate\\Foundation\\Testing\\RefreshDatabaseState';
+
     public static function arm(Recorder $recorder): void
     {
         if (! $recorder->isActive()) {
@@ -54,8 +56,10 @@ final class TableTracker
                 return;
             }
 
+            $duringProcessDatabaseSetup = self::processDatabaseIsBeingSetUp();
+
             foreach (TableExtractor::fromSql($sql) as $table) {
-                $recorder->linkTable($table);
+                $recorder->linkTable($table, $duringProcessDatabaseSetup);
             }
         };
 
@@ -82,5 +86,12 @@ final class TableTracker
         }
 
         $events->listen('Illuminate\\Database\\Events\\QueryExecuted', $listener);
+    }
+
+    private static function processDatabaseIsBeingSetUp(): bool
+    {
+        $state = self::REFRESH_DATABASE_STATE;
+
+        return class_exists($state, false) && $state::$migrated === false;
     }
 }
