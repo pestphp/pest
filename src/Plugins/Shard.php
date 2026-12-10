@@ -618,17 +618,19 @@ final class Shard implements AddsOutput, HandlesArguments, Terminable
     {
         $path = $this->shardsPath();
 
-        if (! is_file($path) || ! is_readable($path)) {
+        if (! is_file($path)) {
+            return [];
+        }
+
+        $contents = $this->readWithoutNotice($path);
+
+        if ($contents === false) {
             return [];
         }
 
         try {
-            $file = $this->readShardsFile();
+            $file = $this->parseShardsContents($contents);
         } catch (InvalidOption) {
-            return [];
-        }
-
-        if ($file === null) {
             return [];
         }
 
@@ -647,6 +649,17 @@ final class Shard implements AddsOutput, HandlesArguments, Terminable
         }
 
         return $timings;
+    }
+
+    private function readWithoutNotice(string $path): string|false
+    {
+        set_error_handler(static fn (): bool => true);
+
+        try {
+            return file_get_contents($path);
+        } finally {
+            restore_error_handler();
+        }
     }
 
     /**
@@ -684,6 +697,14 @@ final class Shard implements AddsOutput, HandlesArguments, Terminable
             throw new InvalidOption(sprintf('The [%s] file could not be read. Delete it or run [--update-shards] to regenerate.', $this->relativeTimingsPath()));
         }
 
+        return $this->parseShardsContents($contents);
+    }
+
+    /**
+     * @return array{units: array<string, array{time: float, tests: list<string>}>, metadata: array<string, scalar>|null}
+     */
+    private function parseShardsContents(string $contents): array
+    {
         $data = json_decode($contents, true);
 
         $units = null;

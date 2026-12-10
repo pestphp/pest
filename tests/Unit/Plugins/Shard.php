@@ -1054,4 +1054,70 @@ describe('units', function (): void {
         expect($timings)->toBeEmpty()
             ->and($notices)->toBeEmpty();
     });
+
+    it('gives no timings and raises no notice when the shards file cannot be read', function (): void {
+        $shard = new Shard(new BufferedOutput);
+
+        Shard::useTimingsFile('parallel-unreadable-fixture.json');
+
+        $path = new ReflectionClass($shard)->getMethod('shardsPath')->invoke($shard);
+        $notices = [];
+
+        file_put_contents($path, json_encode(['timings' => ['Tests\\FirstTest' => 1.0]]));
+        chmod($path, 0000);
+
+        if (is_readable($path)) {
+            chmod($path, 0644);
+            unlink($path);
+
+            $this->markTestSkipped('The file system ignores the permissions of this file.');
+        }
+
+        set_error_handler(function (int $level, string $message) use (&$notices): bool {
+            $notices[] = $message;
+
+            return true;
+        });
+
+        try {
+            $timings = $shard->timingsByClass();
+        } finally {
+            restore_error_handler();
+            chmod($path, 0644);
+            unlink($path);
+        }
+
+        expect($timings)->toBeEmpty()
+            ->and($notices)->toBeEmpty();
+    });
+
+    it('reports the read error of the shards file to the explicit shard option', function (): void {
+        $shard = new Shard(new BufferedOutput);
+        $reflection = new ReflectionClass($shard);
+
+        Shard::useTimingsFile('shard-unreadable-fixture.json');
+
+        $path = $reflection->getMethod('shardsPath')->invoke($shard);
+
+        file_put_contents($path, json_encode(['timings' => ['Tests\\FirstTest' => 1.0]]));
+        chmod($path, 0000);
+
+        if (is_readable($path)) {
+            chmod($path, 0644);
+            unlink($path);
+
+            $this->markTestSkipped('The file system ignores the permissions of this file.');
+        }
+
+        set_error_handler(fn (): bool => true);
+
+        try {
+            expect(fn () => $reflection->getMethod('loadShardsFile')->invoke($shard))
+                ->toThrow(InvalidOption::class, 'could not be read');
+        } finally {
+            restore_error_handler();
+            chmod($path, 0644);
+            unlink($path);
+        }
+    });
 });
