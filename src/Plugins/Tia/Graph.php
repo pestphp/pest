@@ -26,6 +26,8 @@ final class Graph
 
     private const int SCHEMA = 2;
 
+    public const string MIGRATING_TEST_MARKER = 'migrations';
+
     /**
      * @var array<string, string>
      */
@@ -228,9 +230,37 @@ final class Graph
                     }
                 }
             }
+
+            $this->ensureMigratingTestIsAffected($affectedSet);
         }
 
         return $unparseable;
+    }
+
+    /**
+     * @param  array<string, true>  $affectedSet
+     */
+    private function ensureMigratingTestIsAffected(array &$affectedSet): void
+    {
+        $cheapest = null;
+
+        foreach ($this->testTables as $testFile => $tables) {
+            if (! in_array(self::MIGRATING_TEST_MARKER, $tables, true)) {
+                continue;
+            }
+
+            if (isset($affectedSet[$testFile])) {
+                return;
+            }
+
+            if ($cheapest === null || count($tables) < count($this->testTables[$cheapest])) {
+                $cheapest = $testFile;
+            }
+        }
+
+        if ($cheapest !== null) {
+            $affectedSet[$cheapest] = true;
+        }
     }
 
     /**

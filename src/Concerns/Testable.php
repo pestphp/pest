@@ -11,6 +11,7 @@ use Pest\Plugins\Tia;
 use Pest\Plugins\Tia\Collectors;
 use Pest\Plugins\Tia\Enums\ReplayType;
 use Pest\Plugins\Tia\Recorder;
+use Pest\Plugins\Tia\TableTracker;
 use Pest\Preset;
 use Pest\Support\ChainableClosure;
 use Pest\Support\Container;
@@ -244,6 +245,16 @@ trait Testable
         }
 
         $this->__callClosure($beforeEach, $arguments);
+    }
+
+    protected function refreshApplication(): void
+    {
+        parent::refreshApplication();
+
+        $recorder = Container::getInstance()->get(Recorder::class);
+        assert($recorder instanceof Recorder);
+
+        TableTracker::arm($recorder);
     }
 
     private function __beginReplay(ReplayType $replay, Tia $tia): void
