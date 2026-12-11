@@ -12,6 +12,13 @@ test('pass', function (): void {
         ->and('AbcDef')->not->toBeKebabCase();
 });
 
+test('pass with digits', function (): void {
+    expect('address-line-1')->toBeKebabCase()
+        ->and('sha256')->toBeKebabCase()
+        ->and('1st-line')->not->toBeKebabCase()
+        ->and('line-1A')->not->toBeKebabCase();
+});
+
 test('failures', function (): void {
     expect('Abc')->toBeKebabCase();
 })->throws(ExpectationFailedException::class);

@@ -25,6 +25,10 @@ test('pass', function () use ($array): void {
     expect($array)->toHaveSnakeCaseKeys();
 });
 
+test('pass with digits', function (): void {
+    expect(['address_line_1' => 'abc', 'nested' => ['sha256' => 'def']])->toHaveSnakeCaseKeys();
+});
+
 test('failures', function (): void {
     expect('not-an-array')->toHaveSnakeCaseKeys();
 })->throws(InvalidExpectationValue::class);

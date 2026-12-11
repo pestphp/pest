@@ -558,6 +558,7 @@
 
    PASS  Tests\Features\Expect\toBeCamelCase
   ✓ pass
+  ✓ pass with digits
   ✓ failures
   ✓ failures with custom message
   ✓ not failures
@@ -728,6 +729,7 @@
 
    PASS  Tests\Features\Expect\toBeKebabCase
   ✓ pass
+  ✓ pass with digits
   ✓ failures
   ✓ failures with custom message
   ✓ not failures
@@ -826,6 +828,7 @@
 
    PASS  Tests\Features\Expect\toBeSnakeCase
   ✓ pass
+  ✓ pass with digits
   ✓ failures
   ✓ failures with custom message
   ✓ not failures
@@ -842,6 +845,7 @@
 
    PASS  Tests\Features\Expect\toBeStudlyCase
   ✓ pass
+  ✓ pass with digits
   ✓ failures
   ✓ failures with custom message
   ✓ not failures
@@ -1110,6 +1114,7 @@
 
    PASS  Tests\Features\Expect\toHaveSnakeCaseKeys
   ✓ pass
+  ✓ pass with digits
   ✓ failures
   ✓ failures with message
   ✓ not failures
@@ -2967,4 +2972,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 47 skipped, 2216 passed (4844 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 47 skipped, 2221 passed (4864 assertions)
