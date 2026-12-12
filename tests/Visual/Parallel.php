@@ -44,6 +44,28 @@ test('parallel reports invalid datasets as failures', function () use ($run): vo
         ->toContain('Parallel: 3 processes');
 })->skipOnWindows();
 
+test('parallel prints the testdox report', function () use ($run): void {
+    expect($run('tests/Fixtures/Suites/ParallelTestDox.php', '--testdox', '--colors=never'))
+        ->toContain('✔ it passes <info>')
+        ->toContain('✘ it fails')
+        ->toContain("-    'key' => 'expected',")
+        ->not->toContain('TestResultCollection');
+})->skipOnWindows();
+
+test('parallel writes the testdox logs', function (string $option, string $expected) use ($run): void {
+    $file = sys_get_temp_dir().'/pest-parallel-testdox-'.bin2hex(random_bytes(8));
+
+    $run('tests/Fixtures/Suites/ParallelTestDox.php', $option.'='.$file);
+
+    expect($file)->toBeFile()
+        ->and(file_get_contents($file))->toContain($expected);
+
+    unlink($file);
+})->with([
+    'text' => ['--testdox-text', ' [x] it passes <info>'],
+    'html' => ['--testdox-html', '<li class="success">it passes &lt;info&gt;</li>'],
+])->skipOnWindows();
+
 test('parallel lets extensions register event subscribers', function (): void {
     $process = new Process(
         ['php', 'bin/pest', '--configuration', 'tests/Fixtures/Suites/ParallelExtensionSubscriber.xml', '--parallel', '--processes=2'],
