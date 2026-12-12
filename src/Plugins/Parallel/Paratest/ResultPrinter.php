@@ -169,6 +169,7 @@ final class ResultPrinter
         }
 
         if (! isset($_SERVER['PEST_PARALLEL_NO_OUTPUT'])) {
+            $this->compactPrinter->testRunnerWarnings($testResult);
             $this->compactPrinter->errors($state);
             $this->compactPrinter->recap(
                 $state,

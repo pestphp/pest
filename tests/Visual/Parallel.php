@@ -59,6 +59,22 @@ test('parallel lets extensions register event subscribers', function (): void {
         ->toContain('Parallel: 2 processes');
 })->skipOnWindows();
 
+test('parallel reports test runner warnings once', function (): void {
+    $process = new Process(
+        ['php', 'bin/pest', '--configuration', 'tests/Fixtures/Suites/ParallelTestRunnerWarning.xml', '--parallel', '--processes=2'],
+        dirname(__DIR__, 2),
+        ['COLLISION_PRINTER' => 'DefaultPrinter', 'COLLISION_IGNORE_DURATION' => 'true', 'PAO_DISABLE' => '1'],
+    );
+
+    $process->run();
+
+    $output = (string) removeAnsiEscapeSequences($process->getOutput());
+
+    expect($process->getExitCode())->toBe(1)
+        ->and($output)->not->toContain('failed')
+        ->and(substr_count($output, 'WARN  Cannot bootstrap extension because class Tests\Fixtures\Suites\MissingExtension does not exist'))->toBe(1);
+})->skipOnWindows();
+
 test('sets Laravel parallel flags', function (array $options, array $databaseFlags): void {
     $process = new Process(
         [PHP_BINARY, '-d', 'auto_prepend_file=', 'tests/Fixtures/Suites/ParallelLaravelFlags.php', '--parallel', ...$options],
