@@ -2986,6 +2986,7 @@
   ✓ parallel reports invalid datasets as failures
   ✓ parallel prints the full name of a failed test with -v
   ✓ parallel lets extensions register event subscribers
+  ✓ parallel reports test runner warnings once
   ✓ sets Laravel parallel flags with dataset "without database options"
   ✓ sets Laravel parallel flags with dataset "recreate databases"
   ✓ sets Laravel parallel flags with dataset "drop databases"
@@ -3152,4 +3153,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 53 skipped, 2383 passed (5113 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 53 skipped, 2384 passed (5116 assertions)
