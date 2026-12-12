@@ -9,8 +9,10 @@ use Pest\Plugins\Parallel\Support\CompactPrinter;
 use Pest\Plugins\Profile;
 use Pest\Result;
 use Pest\Support\StateGenerator;
+use PHPUnit\Logging\TestDox\TestResultCollection as TestDoxResultCollection;
 use PHPUnit\TestRunner\TestResult\TestResult;
 use PHPUnit\TextUI\Output\Printer;
+use PHPUnit\TextUI\Output\TestDox\ResultPrinter as TestDoxResultPrinter;
 use SebastianBergmann\Timer\Duration;
 use SplFileInfo;
 use Symfony\Component\Console\Formatter\OutputFormatter;
@@ -57,7 +59,6 @@ final class ResultPrinter
 
             public function print(string $buffer): void
             {
-                $buffer = OutputFormatter::escape($buffer);
                 if (str_starts_with($buffer, "\nGenerating code coverage report")) {
                     return;
                 }
@@ -128,9 +129,9 @@ final class ResultPrinter
 
     /**
      * @param  list<SplFileInfo>  $teamcityFiles
-     * @param  list<SplFileInfo>  $testdoxFiles
+     * @param  array<class-string, TestDoxResultCollection>  $testdoxResults
      */
-    public function printResults(TestResult $testResult, array $teamcityFiles, array $testdoxFiles, Duration $duration): void
+    public function printResults(TestResult $testResult, array $teamcityFiles, array $testdoxResults, Duration $duration): void
     {
         $profile = Profile::results();
 
@@ -153,7 +154,14 @@ final class ResultPrinter
         }
 
         if ($this->options->configuration->outputIsTestDox()) {
-            $this->output->write($this->tailMultiple($testdoxFiles));
+            $this->output->writeln(['', '']);
+
+            new TestDoxResultPrinter(
+                $this->printer,
+                $this->options->configuration->colors(),
+                $this->options->configuration->columns(),
+                $this->options->configuration->testDoxOutputWithSummary(),
+            )->print($testResult, $testdoxResults);
 
             return;
         }

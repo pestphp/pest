@@ -2803,6 +2803,9 @@
   ✓ parallel
   ✓ a parallel test can extend another test with same name
   ✓ parallel reports invalid datasets as failures
+  ✓ parallel prints the testdox report
+  ✓ parallel writes the testdox logs with dataset "text"
+  ✓ parallel writes the testdox logs with dataset "html"
   ✓ parallel lets extensions register event subscribers
   ✓ sets Laravel parallel flags with dataset "without database options"
   ✓ sets Laravel parallel flags with dataset "recreate databases"
@@ -2967,4 +2970,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 47 skipped, 2216 passed (4844 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 47 skipped, 2219 passed (4852 assertions)
