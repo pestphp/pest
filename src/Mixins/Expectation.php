@@ -8,6 +8,7 @@ use BadMethodCallException;
 use Closure;
 use Countable;
 use DateTimeInterface;
+use DOMDocument;
 use Error;
 use Illuminate\Testing\TestResponse;
 use InvalidArgumentException;
@@ -19,6 +20,7 @@ use Pest\Support\Arr;
 use Pest\Support\Exporter;
 use Pest\Support\NullClosure;
 use Pest\Support\Str;
+use Pest\Support\XmlSchema;
 use Pest\TestSuite;
 use PHPUnit\Framework\Assert;
 use PHPUnit\Framework\Constraint\Constraint;
@@ -326,6 +328,24 @@ final class Expectation
     public function toEqualWithDelta(mixed $expected, float $delta, string $message = ''): self
     {
         Assert::assertEqualsWithDelta($expected, $this->value, $delta, $message);
+
+        return $this;
+    }
+
+    /**
+     * @return self<TValue>
+     */
+    public function toMatchXmlSchema(string $schema, string $message = ''): self
+    {
+        if (! is_string($this->value) && ! $this->value instanceof DOMDocument) {
+            InvalidExpectationValue::expected('string|DOMDocument');
+        }
+
+        Assert::assertSame(
+            [],
+            XmlSchema::violations($this->value, $schema),
+            $message === '' ? sprintf('The XML does not match the schema [%s].', $schema) : $message,
+        );
 
         return $this;
     }

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:types="http://example.invalid/types" xmlns="http://example.invalid/invoice" targetNamespace="http://example.invalid/invoice" elementFormDefault="qualified">
+    <xs:import namespace="http://example.invalid/types" schemaLocation="http://schemas.example.invalid/2026/01/types.xsd"/>
+    <xs:element name="Invoice">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="TaxId" type="types:TTaxId"/>
+                <xs:element name="Total" type="types:TAmount"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+</xs:schema>

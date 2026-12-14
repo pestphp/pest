@@ -1190,6 +1190,22 @@
   ✓ snapshots of a repeated test are recorded per repetition @ repetition 2 of 3
   ✓ snapshots of a repeated test are recorded per repetition @ repetition 3 of 3
 
+   PASS  Tests\Features\Expect\toMatchXmlSchema
+  ✓ a valid invoice passes
+  ✓ a DOMDocument passes
+  ✓ an invalid invoice fails with each violation and its line
+  ✓ an amount with three decimal places fails
+  ✓ xml that is not well formed fails with dataset "unclosed element"
+  ✓ xml that is not well formed fails with dataset "empty"
+  ✓ failures with custom message
+  ✓ not passes for an invalid invoice
+  ✓ not fails for a valid invoice
+  ✓ an import from the network is refused when no local file has its name
+  ✓ a schema that is not valid is refused
+  ✓ a schema that does not exist is refused
+  ✓ a value that is not xml is refused
+  ✓ the external entity loader of libxml comes back after the validation
+
    PASS  Tests\Features\Expect\toStartWith
   ✓ pass
   ✓ failures
@@ -2967,4 +2983,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 47 skipped, 2216 passed (4844 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 47 skipped, 2230 passed (4871 assertions)
