@@ -1218,6 +1218,21 @@
   ✓ it can handle a non-defined exception
   ✓ it can handle a class not found Error
 
+   PASS  Tests\Features\Expect\toUseFloat
+  ✓ a class without float passes
+  ✓ a class that uses float fails on the line of the first use with dataset "property type"
+  ✓ a class that uses float fails on the line of the first use with dataset "return type"
+  ✓ a class that uses float fails on the line of the first use with dataset "literal"
+  ✓ a class that uses float fails on the line of the first use with dataset "cast"
+  ✓ a class that uses float fails on the line of the first use with dataset "conversion function"
+  ✓ a namespace without float passes
+  ✓ a class that uses float passes the positive expectation with dataset "property type"
+  ✓ a class that uses float passes the positive expectation with dataset "return type"
+  ✓ a class that uses float passes the positive expectation with dataset "literal"
+  ✓ a class that uses float passes the positive expectation with dataset "cast"
+  ✓ a class that uses float passes the positive expectation with dataset "conversion function"
+  ✓ a class without float fails the positive expectation
+
    PASS  Tests\Features\Expect\toUseStrictEquality
   ✓ missing strict equality
   ✓ has strict equality
@@ -2967,4 +2982,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 47 skipped, 2216 passed (4844 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 47 skipped, 2229 passed (4869 assertions)
