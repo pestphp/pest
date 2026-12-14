@@ -17,6 +17,8 @@ final class FloatUsage
 
     private const array TYPE_TOKENS = [T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED, T_NAME_RELATIVE, T_ARRAY, T_CALLABLE, T_STATIC, '|', '?'];
 
+    private const array INTERSECTION_TOKENS = [T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED, T_NAME_RELATIVE, T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG];
+
     private const array TOKENS_BEFORE_A_DECLARED_TYPE = ['(', ',', ')', T_PUBLIC, T_PROTECTED, T_PRIVATE, T_PUBLIC_SET, T_PROTECTED_SET, T_PRIVATE_SET, T_READONLY, T_VAR];
 
     private const array TOKENS_AFTER_A_DECLARED_TYPE = [T_VARIABLE, T_ELLIPSIS, T_AMPERSAND_FOLLOWED_BY_VAR_OR_VARARG];
@@ -94,16 +96,8 @@ final class FloatUsage
      */
     private static function isTypePosition(array $tokens, int $index): bool
     {
-        $first = $index;
-        $last = $index;
-
-        while (($tokens[$first - 1] ?? null)?->is(self::TYPE_TOKENS) === true) {
-            $first--;
-        }
-
-        while (($tokens[$last + 1] ?? null)?->is(self::TYPE_TOKENS) === true) {
-            $last++;
-        }
+        $first = self::typeStart($tokens, $index);
+        $last = self::typeEnd($tokens, $index);
 
         $before = $tokens[$first - 1] ?? null;
         $after = $tokens[$last + 1] ?? null;
@@ -118,6 +112,82 @@ final class FloatUsage
             $before->is(T_CONST) => $index < $last,
             default => false,
         };
+    }
+
+    /**
+     * @param  list<PhpToken>  $tokens
+     */
+    private static function typeStart(array $tokens, int $index): int
+    {
+        $first = $index;
+
+        while (isset($tokens[$first - 1])) {
+            if ($tokens[$first - 1]->is(self::TYPE_TOKENS)) {
+                $first--;
+            } elseif ($tokens[$first]->text === '|' && $tokens[$first - 1]->text === ')' && ($opening = self::groupOpening($tokens, $first - 1)) !== null) {
+                $first = $opening;
+            } else {
+                break;
+            }
+        }
+
+        return $first;
+    }
+
+    /**
+     * @param  list<PhpToken>  $tokens
+     */
+    private static function typeEnd(array $tokens, int $index): int
+    {
+        $last = $index;
+
+        while (isset($tokens[$last + 1])) {
+            if ($tokens[$last + 1]->is(self::TYPE_TOKENS)) {
+                $last++;
+            } elseif ($tokens[$last]->text === '|' && $tokens[$last + 1]->text === '(' && ($closing = self::groupClosing($tokens, $last + 1)) !== null) {
+                $last = $closing;
+            } else {
+                break;
+            }
+        }
+
+        return $last;
+    }
+
+    /**
+     * @param  list<PhpToken>  $tokens
+     */
+    private static function groupOpening(array $tokens, int $closing): ?int
+    {
+        for ($cursor = $closing - 1; isset($tokens[$cursor]); $cursor--) {
+            if ($tokens[$cursor]->text === '(') {
+                return $cursor;
+            }
+
+            if (! $tokens[$cursor]->is(self::INTERSECTION_TOKENS)) {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  list<PhpToken>  $tokens
+     */
+    private static function groupClosing(array $tokens, int $opening): ?int
+    {
+        for ($cursor = $opening + 1; isset($tokens[$cursor]); $cursor++) {
+            if ($tokens[$cursor]->text === ')') {
+                return $cursor;
+            }
+
+            if (! $tokens[$cursor]->is(self::INTERSECTION_TOKENS)) {
+                return null;
+            }
+        }
+
+        return null;
     }
 
     /**

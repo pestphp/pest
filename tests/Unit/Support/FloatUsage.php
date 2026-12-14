@@ -39,3 +39,15 @@ it('finds a call through a global alias', function (): void {
 
     expect(floatUsageLines($source))->toBe([5]);
 });
+
+it('finds float next to an intersection group on either side', function (): void {
+    $source = <<<'PHP'
+        <?php
+
+        function first((Countable&Iterator)|float $value): void {}
+
+        function last(): float|(Countable&Iterator) {}
+        PHP;
+
+    expect(floatUsageLines($source))->toBe([3, 5]);
+});

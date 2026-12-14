@@ -1228,6 +1228,7 @@
   ✓ a class that uses float fails on the line of the first use with dataset "conversion function in a switch case"
   ✓ a class that uses float fails on the line of the first use with dataset "imported alias of a conversion function"
   ✓ a class that uses float fails on the line of the first use with dataset "use after a suppressed use"
+  ✓ a class that uses float fails on the line of the first use with dataset "union with an intersection group"
   ✓ a class with only suppressed uses passes
   ✓ a namespace without float passes
   ✓ a class that uses float passes the positive expectation with dataset "property type"
@@ -1238,6 +1239,7 @@
   ✓ a class that uses float passes the positive expectation with dataset "conversion function in a switch case"
   ✓ a class that uses float passes the positive expectation with dataset "imported alias of a conversion function"
   ✓ a class that uses float passes the positive expectation with dataset "use after a suppressed use"
+  ✓ a class that uses float passes the positive expectation with dataset "union with an intersection group"
   ✓ a class without float fails the positive expectation
 
    PASS  Tests\Features\Expect\toUseStrictEquality
@@ -2698,6 +2700,7 @@
    PASS  Tests\Unit\Support\FloatUsage
   ✓ it ignores a function that a namespaced group import names floatval
   ✓ it finds a call through a global alias
+  ✓ it finds float next to an intersection group on either side
 
    PASS  Tests\Unit\Support\Git
   ✓ it raises a timed out command instead of answering with ('result')
@@ -2993,4 +2996,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 47 skipped, 2238 passed (4884 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 47 skipped, 2241 passed (4889 assertions)

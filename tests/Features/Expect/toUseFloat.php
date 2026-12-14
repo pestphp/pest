@@ -5,6 +5,7 @@ use Tests\Fixtures\Arch\ToUseFloat\FloatAfterSuppressed;
 use Tests\Fixtures\Arch\ToUseFloat\FloatAlias;
 use Tests\Fixtures\Arch\ToUseFloat\FloatCast;
 use Tests\Fixtures\Arch\ToUseFloat\FloatConversion;
+use Tests\Fixtures\Arch\ToUseFloat\FloatDnfType;
 use Tests\Fixtures\Arch\ToUseFloat\FloatInSwitch;
 use Tests\Fixtures\Arch\ToUseFloat\FloatLiteral;
 use Tests\Fixtures\Arch\ToUseFloat\FloatProperty;
@@ -21,6 +22,7 @@ dataset('classes that use float', [
     'conversion function in a switch case' => [FloatInSwitch::class, 12],
     'imported alias of a conversion function' => [FloatAlias::class, 13],
     'use after a suppressed use' => [FloatAfterSuppressed::class, 16],
+    'union with an intersection group' => [FloatDnfType::class, 12],
 ]);
 
 test('a class without float passes', function (): void {
@@ -56,6 +58,7 @@ test('a namespace without float passes', function (): void {
             FloatInSwitch::class,
             FloatAlias::class,
             FloatAfterSuppressed::class,
+            FloatDnfType::class,
         ]);
 });
 
