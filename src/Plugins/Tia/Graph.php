@@ -315,6 +315,9 @@ final class Graph
             if (! str_starts_with($rel, 'resources/js/')) {
                 continue;
             }
+            if (JsModuleGraph::isTestPath($rel)) {
+                continue;
+            }
             $newJsFiles[] = $rel;
         }
 
@@ -1528,6 +1531,10 @@ final class Graph
 
     private function componentForInertiaPage(string $rel): ?string
     {
+        if (JsModuleGraph::isTestPath($rel)) {
+            return null;
+        }
+
         foreach (['resources/js/Pages/', 'resources/js/pages/'] as $prefix) {
             if (! str_starts_with($rel, $prefix)) {
                 continue;

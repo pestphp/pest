@@ -35,7 +35,7 @@ final readonly class Symfony implements WatchDefault
 
             'webpack.config.js' => [$testPath],
             'importmap.php' => [$testPath],
-            'assets/** !*.php' => [$testPath],
+            'assets/** !*.php !*.test.* !*.spec.* !**/__tests__/**' => [$testPath],
         ];
     }
 }

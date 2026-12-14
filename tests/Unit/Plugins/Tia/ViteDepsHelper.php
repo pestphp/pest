@@ -836,3 +836,53 @@ it('bundles a generic component whose script tag holds a closing angle bracket',
             'resources/js/components/label.ts' => ['Items'],
         ]);
 });
+
+it('excludes frontend test files and __tests__ directories when listing Inertia page files', function (): void {
+    $root = rtrim(sys_get_temp_dir(), '/\\').'/pest-tia-list-pages-'.bin2hex(random_bytes(6));
+
+    $files = [
+        'resources/js/Pages/Dashboard.vue',
+        'resources/js/Pages/Test.vue',
+        'resources/js/Pages/my__tests__/RealPage.ts',
+        'resources/js/Pages/Dashboard.test.ts',
+        'resources/js/Pages/Settings.spec.tsx',
+        'resources/js/Pages/__tests__/Helper.js',
+    ];
+
+    try {
+        mkdir($root.'/resources/js/Pages/__tests__', 0755, true);
+        mkdir($root.'/resources/js/Pages/my__tests__', 0755, true);
+        $root = realpath($root) ?: $root;
+
+        foreach ($files as $file) {
+            file_put_contents($root.'/'.$file, "export default {}\n");
+        }
+
+        $helperJson = tiaJson(tiaViteHelperPath());
+        $pagesDir = str_replace('\\', '/', $root.'/resources/js/Pages');
+        $pagesDirJson = tiaJson($pagesDir);
+        $script = <<<JS
+        import { pathToFileURL } from 'node:url'
+        const { listPageFiles } = await import(pathToFileURL({$helperJson}).href)
+        const files = (await listPageFiles({$pagesDirJson})).map((f) => f.replaceAll('\\\\', '/')).sort()
+        process.stdout.write(JSON.stringify(files))
+        JS;
+
+        $process = new Process(['node', '--input-type=module', '-e', $script]);
+        $process->run();
+    } finally {
+        foreach ($files as $file) {
+            @unlink($root.'/'.$file);
+        }
+        foreach (['resources/js/Pages/__tests__', 'resources/js/Pages/my__tests__', 'resources/js/Pages', 'resources/js', 'resources', ''] as $dir) {
+            @rmdir($root.($dir === '' ? '' : '/'.$dir));
+        }
+    }
+
+    expect($process->getExitCode())->toBe(0, $process->getErrorOutput())
+        ->and(json_decode($process->getOutput(), true, flags: JSON_THROW_ON_ERROR))->toBe([
+            $pagesDir.'/Dashboard.vue',
+            $pagesDir.'/Test.vue',
+            $pagesDir.'/my__tests__/RealPage.ts',
+        ]);
+});
