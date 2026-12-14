@@ -29,6 +29,19 @@ final class WithoutFloat
         return FLOAT;
     }
 
+    /**
+     * @return array<int|string, int|string>
+     */
+    public function constantAsKey(): array
+    {
+        return [0, FLOAT => 'value'];
+    }
+
+    public function constantInBitwiseOr(): string
+    {
+        return 'abc' | FLOAT;
+    }
+
     public function &floatval(): string
     {
         return $this->text;

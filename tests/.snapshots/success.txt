@@ -2695,6 +2695,10 @@
   ✓ it ensures the given closures reports the correct class name
   ✓ it ensures the given closures reports the correct class name and suggests the [pest()] function
 
+   PASS  Tests\Unit\Support\FloatUsage
+  ✓ it ignores a function that a namespaced group import names floatval
+  ✓ it finds a call through a global alias
+
    PASS  Tests\Unit\Support\Git
   ✓ it raises a timed out command instead of answering with ('result')
   ✓ it raises a timed out command instead of answering with ('raw')
@@ -2989,4 +2993,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 47 skipped, 2236 passed (4882 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 47 skipped, 2238 passed (4884 assertions)

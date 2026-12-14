@@ -15,9 +15,13 @@ final class FloatUsage
 
     private const array TOKENS_BEFORE_A_MEMBER_NAME = [T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON, T_FUNCTION, T_NEW];
 
-    private const array TOKENS_BEFORE_A_TYPE = ['(', ',', '?', '|', T_PUBLIC, T_PROTECTED, T_PRIVATE, T_PUBLIC_SET, T_PROTECTED_SET, T_PRIVATE_SET, T_READONLY, T_STATIC, T_VAR, T_CONST];
+    private const array TYPE_TOKENS = [T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED, T_NAME_RELATIVE, T_ARRAY, T_CALLABLE, T_STATIC, '|', '?'];
 
-    private const array TOKENS_AFTER_A_TYPE = [T_VARIABLE, T_ELLIPSIS, T_AMPERSAND_FOLLOWED_BY_VAR_OR_VARARG, T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG, '|', '{', ';', T_DOUBLE_ARROW, T_STRING];
+    private const array TOKENS_BEFORE_A_DECLARED_TYPE = ['(', ',', ')', T_PUBLIC, T_PROTECTED, T_PRIVATE, T_PUBLIC_SET, T_PROTECTED_SET, T_PRIVATE_SET, T_READONLY, T_VAR];
+
+    private const array TOKENS_AFTER_A_DECLARED_TYPE = [T_VARIABLE, T_ELLIPSIS, T_AMPERSAND_FOLLOWED_BY_VAR_OR_VARARG];
+
+    private const array TOKENS_AFTER_A_RETURN_TYPE = ['{', ';', T_DOUBLE_ARROW];
 
     /**
      * @return list<int>
@@ -90,18 +94,30 @@ final class FloatUsage
      */
     private static function isTypePosition(array $tokens, int $index): bool
     {
-        $previous = $tokens[$index - 1] ?? null;
-        $next = $tokens[$index + 1] ?? null;
+        $first = $index;
+        $last = $index;
 
-        if ($previous === null || $next?->is(self::TOKENS_AFTER_A_TYPE) !== true) {
+        while (($tokens[$first - 1] ?? null)?->is(self::TYPE_TOKENS) === true) {
+            $first--;
+        }
+
+        while (($tokens[$last + 1] ?? null)?->is(self::TYPE_TOKENS) === true) {
+            $last++;
+        }
+
+        $before = $tokens[$first - 1] ?? null;
+        $after = $tokens[$last + 1] ?? null;
+
+        if (! $before instanceof PhpToken || ! $after instanceof PhpToken) {
             return false;
         }
 
-        if ($previous->text === ':') {
-            return ($tokens[$index - 2] ?? null)?->text === ')';
-        }
-
-        return $previous->is(self::TOKENS_BEFORE_A_TYPE);
+        return match (true) {
+            $after->is(self::TOKENS_AFTER_A_DECLARED_TYPE) => $before->is(self::TOKENS_BEFORE_A_DECLARED_TYPE),
+            $after->is(self::TOKENS_AFTER_A_RETURN_TYPE) => $before->text === ':' && ($tokens[$first - 2] ?? null)?->text === ')',
+            $before->is(T_CONST) => $index < $last,
+            default => false,
+        };
     }
 
     /**
@@ -117,7 +133,7 @@ final class FloatUsage
                 continue;
             }
 
-            for ($cursor = $index + 2; isset($tokens[$cursor]) && $tokens[$cursor]->text !== ';'; $cursor++) {
+            for ($cursor = $index + 2; isset($tokens[$cursor]) && ! in_array($tokens[$cursor]->text, [';', '{'], true); $cursor++) {
                 $imported = strtolower(ltrim($tokens[$cursor]->text, '\\'));
                 $alias = $tokens[$cursor + 2] ?? null;
 
