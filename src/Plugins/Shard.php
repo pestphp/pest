@@ -612,9 +612,78 @@ final class Shard implements AddsOutput, HandlesArguments, Terminable
     }
 
     /**
+     * @return array<string, float>
+     */
+    public function timingsByClass(): array
+    {
+        $path = $this->shardsPath();
+
+        if (! is_file($path)) {
+            return [];
+        }
+
+        $contents = $this->readWithoutNotice($path);
+
+        if ($contents === false) {
+            return [];
+        }
+
+        try {
+            $file = $this->parseShardsContents($contents);
+        } catch (InvalidOption) {
+            return [];
+        }
+
+        $timings = [];
+
+        foreach ($file['units'] as $unit) {
+            if ($unit['tests'] === []) {
+                continue;
+            }
+
+            $share = $unit['time'] / count($unit['tests']);
+
+            foreach ($unit['tests'] as $class) {
+                $timings[$class] = ($timings[$class] ?? 0.0) + $share;
+            }
+        }
+
+        return $timings;
+    }
+
+    private function readWithoutNotice(string $path): string|false
+    {
+        set_error_handler(static fn (): bool => true);
+
+        try {
+            return file_get_contents($path);
+        } finally {
+            restore_error_handler();
+        }
+    }
+
+    /**
      * @return array<string, array{time: float, tests: list<string>}>|null
      */
     private function loadShardsFile(): ?array
+    {
+        $file = $this->readShardsFile();
+
+        if ($file === null) {
+            return null;
+        }
+
+        if ($file['metadata'] !== null) {
+            self::$metadata = $file['metadata'];
+        }
+
+        return $file['units'];
+    }
+
+    /**
+     * @return array{units: array<string, array{time: float, tests: list<string>}>, metadata: array<string, scalar>|null}|null
+     */
+    private function readShardsFile(): ?array
     {
         $path = $this->shardsPath();
 
@@ -628,6 +697,14 @@ final class Shard implements AddsOutput, HandlesArguments, Terminable
             throw new InvalidOption(sprintf('The [%s] file could not be read. Delete it or run [--update-shards] to regenerate.', $this->relativeTimingsPath()));
         }
 
+        return $this->parseShardsContents($contents);
+    }
+
+    /**
+     * @return array{units: array<string, array{time: float, tests: list<string>}>, metadata: array<string, scalar>|null}
+     */
+    private function parseShardsContents(string $contents): array
+    {
         $data = json_decode($contents, true);
 
         $units = null;
@@ -640,11 +717,12 @@ final class Shard implements AddsOutput, HandlesArguments, Terminable
             throw new InvalidOption(sprintf('The [%s] file is corrupted. Delete it or run [--update-shards] to regenerate.', $this->relativeTimingsPath()));
         }
 
-        if (isset($data['metadata']) && is_array($data['metadata'])) {
-            self::$metadata = array_filter($data['metadata'], is_scalar(...));
-        }
-
-        return $this->normaliseUnits($units);
+        return [
+            'units' => $this->normaliseUnits($units),
+            'metadata' => isset($data['metadata']) && is_array($data['metadata'])
+                ? array_filter($data['metadata'], is_scalar(...))
+                : null,
+        ];
     }
 
     /**
