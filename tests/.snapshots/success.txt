@@ -2701,6 +2701,10 @@
   ✓ it ignores a function that a namespaced group import names floatval
   ✓ it finds a call through a global alias
   ✓ it finds float next to an intersection group on either side
+  ✓ it finds a float type after an attribute
+  ✓ it finds a float property that declares no visibility
+  ✓ it finds a float return type of each kind of function
+  ✓ it ignores a constant with the name FLOAT after a colon
 
    PASS  Tests\Unit\Support\Git
   ✓ it raises a timed out command instead of answering with ('result')
@@ -2996,4 +3000,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 47 skipped, 2241 passed (4889 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 47 skipped, 2245 passed (4893 assertions)

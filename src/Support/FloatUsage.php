@@ -19,11 +19,13 @@ final class FloatUsage
 
     private const array INTERSECTION_TOKENS = [T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED, T_NAME_RELATIVE, T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG];
 
-    private const array TOKENS_BEFORE_A_DECLARED_TYPE = ['(', ',', ')', T_PUBLIC, T_PROTECTED, T_PRIVATE, T_PUBLIC_SET, T_PROTECTED_SET, T_PRIVATE_SET, T_READONLY, T_VAR];
+    private const array TOKENS_BEFORE_A_DECLARED_TYPE = ['(', ',', ')', ']', T_STATIC, T_FINAL, T_ABSTRACT, T_PUBLIC, T_PROTECTED, T_PRIVATE, T_PUBLIC_SET, T_PROTECTED_SET, T_PRIVATE_SET, T_READONLY, T_VAR];
 
     private const array TOKENS_AFTER_A_DECLARED_TYPE = [T_VARIABLE, T_ELLIPSIS, T_AMPERSAND_FOLLOWED_BY_VAR_OR_VARARG];
 
     private const array TOKENS_AFTER_A_RETURN_TYPE = ['{', ';', T_DOUBLE_ARROW];
+
+    private const array TOKENS_BEFORE_A_PARAMETER_LIST = [T_FUNCTION, T_FN, T_USE];
 
     /**
      * @return list<int>
@@ -108,10 +110,42 @@ final class FloatUsage
 
         return match (true) {
             $after->is(self::TOKENS_AFTER_A_DECLARED_TYPE) => $before->is(self::TOKENS_BEFORE_A_DECLARED_TYPE),
-            $after->is(self::TOKENS_AFTER_A_RETURN_TYPE) => $before->text === ':' && ($tokens[$first - 2] ?? null)?->text === ')',
+            $after->is(self::TOKENS_AFTER_A_RETURN_TYPE) => $before->text === ':' && self::closesParameterList($tokens, $first - 2),
             $before->is(T_CONST) => $index < $last,
             default => false,
         };
+    }
+
+    /**
+     * @param  list<PhpToken>  $tokens
+     */
+    private static function closesParameterList(array $tokens, int $closing): bool
+    {
+        if (($tokens[$closing] ?? null)?->text !== ')') {
+            return false;
+        }
+
+        $cursor = $closing;
+        $depth = 0;
+
+        do {
+            $depth += match ($tokens[$cursor]->text) {
+                ')' => 1,
+                '(' => -1,
+                default => 0,
+            };
+            $cursor--;
+        } while ($depth > 0 && isset($tokens[$cursor]));
+
+        if (($tokens[$cursor] ?? null)?->is([...self::TOKENS_BEFORE_A_PARAMETER_LIST, '&']) !== true) {
+            $cursor--;
+        }
+
+        if (($tokens[$cursor] ?? null)?->text === '&') {
+            $cursor--;
+        }
+
+        return ($tokens[$cursor] ?? null)?->is(self::TOKENS_BEFORE_A_PARAMETER_LIST) === true;
     }
 
     /**
@@ -122,6 +156,10 @@ final class FloatUsage
         $first = $index;
 
         while (isset($tokens[$first - 1])) {
+            if ($tokens[$first - 1]->is(T_STATIC) && $tokens[$first]->text !== '|') {
+                break;
+            }
+
             if ($tokens[$first - 1]->is(self::TYPE_TOKENS)) {
                 $first--;
             } elseif ($tokens[$first]->text === '|' && $tokens[$first - 1]->text === ')' && ($opening = self::groupOpening($tokens, $first - 1)) !== null) {
