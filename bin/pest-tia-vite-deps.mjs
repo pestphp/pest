@@ -249,12 +249,15 @@ export function stubAsset(id) {
 
 // Vite reads suffixes such as `?url` and `?raw` itself and serves `public/` at the
 // site root, so rolldown resolves neither, and one unresolved import fails the whole
-// build. Resolve the asset without its suffix, and leave it external when that fails.
-export async function resolveAssetImport(source, resolve) {
+// build. Resolve the asset without its suffix, looking in `public/` first for a
+// root-absolute path as Vite does, and leave it external when that fails.
+export async function resolveAssetImport(source, resolveId, publicDir = resolve(PROJECT_ROOT, 'public')) {
   const path = source.replace(/[?#].*$/s, '')
   if (!ASSET_EXT_RE.test(path)) return null
 
-  const resolved = await resolve(path)
+  if (path.startsWith('/') && existsSync(join(publicDir, path))) return { id: join(publicDir, path) }
+
+  const resolved = await resolveId(path)
 
   return resolved && !resolved.external ? { id: resolved.id } : { id: source, external: true }
 }
