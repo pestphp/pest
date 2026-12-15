@@ -2320,6 +2320,11 @@
   ✓ encode() and decode() → it lists a branch whose name is not valid UTF-8
   ✓ legacy schema → it reads a graph of the previous schema without unescaping its strings
   ✓ legacy schema → it rebuilds a graph of an unknown schema but still lists its branches
+  ✓ co-located frontend test files → it does not treat co-located frontend test files as Inertia page components with dataset "page .test.ts"
+  ✓ co-located frontend test files → it does not treat co-located frontend test files as Inertia page components with dataset "page .spec.tsx"
+  ✓ co-located frontend test files → it does not treat co-located frontend test files as Inertia page components with dataset "page under __tests__"
+  ✓ co-located frontend test files → it does not warn about Vite resolution when a co-located frontend test file changes
+  ✓ co-located frontend test files → it still selects tests when a frontend test file is explicitly recorded in jsFileToComponents
 
    PASS  Tests\Unit\Plugins\Tia\IsEnabledForRun
   ✓ does not throw when an integer --random-order-seed is passed as a separate argv element
@@ -2335,6 +2340,21 @@
   ✓ it accepts a page directory candidate only when every segment matches the casing on disk with dataset "absent"
   ✓ it resolves the pages directory with the casing it has on disk
   ✓ it fingerprints a project whose js tree holds a directory it cannot open
+  ✓ it does not treat frontend test files as Inertia pages when discovering the pages directory
+  ✓ it classifies frontend test paths accurately across separators and lookalikes with dataset "co-located .test.js"
+  ✓ it classifies frontend test paths accurately across separators and lookalikes with dataset "co-located .spec.tsx"
+  ✓ it classifies frontend test paths accurately across separators and lookalikes with dataset "declaration test file"
+  ✓ it classifies frontend test paths accurately across separators and lookalikes with dataset "snapshot test file"
+  ✓ it classifies frontend test paths accurately across separators and lookalikes with dataset "__tests__ directory"
+  ✓ it classifies frontend test paths accurately across separators and lookalikes with dataset "Windows .test.js"
+  ✓ it classifies frontend test paths accurately across separators and lookalikes with dataset "Windows __tests__"
+  ✓ it classifies frontend test paths accurately across separators and lookalikes with dataset "test.js"
+  ✓ it classifies frontend test paths accurately across separators and lookalikes with dataset "spec.ts"
+  ✓ it classifies frontend test paths accurately across separators and lookalikes with dataset "Pages/Test.vue"
+  ✓ it classifies frontend test paths accurately across separators and lookalikes with dataset "my__tests__ prefix"
+  ✓ it classifies frontend test paths accurately across separators and lookalikes with dataset "__tests__extra suffix"
+  ✓ it classifies frontend test paths accurately across separators and lookalikes with dataset "dot-test directory"
+  ✓ it classifies frontend test paths accurately across separators and lookalikes with dataset "bare __tests__ filename"
 
    PASS  Tests\Unit\Plugins\Tia\Lockfiles\PackageLock
   ✓ it applies only to package-lock.json
@@ -2389,10 +2409,13 @@
   ✓ the file wrapper → it is restored quietly when the test unregistered it
   ✓ the file wrapper → it reports symlinks as links while a test records with dataset "a link to an existing file"
   ✓ the file wrapper → it reports symlinks as links while a test records with dataset "a dangling link"
+  ✓ the file wrapper → it answers SplFileInfo probes as plain PHP does while a test records with dataset "a dangling link"
+  ✓ the file wrapper → it answers SplFileInfo probes as plain PHP does while a test records with dataset "a missing path"
   ✓ a wrapper already registered for file:// → it opens reads through it and still links them
   ✓ a wrapper already registered for file:// → it keeps the include flag for the files a test includes
   ✓ a wrapper already registered for file:// → it is registered again after the test
   ✓ a __call wrapper already registered for file:// → it passes reads, includes and directory listings through it
+  ✓ a wrapper already registered for file:// that throws from url_stat → it lets its exception through while a test records
   ✓ withoutReadCapture() → it does not link a file matching an excluded glob
   ✓ withoutReadCapture() → it still links a file outside the excluded globs
   ✓ withoutReadCapture() → it keeps the file wrapper registered while globs are excluded
@@ -2592,6 +2615,14 @@
   ✓ it stubs assets as JS modules so rolldown does not reject them as CSS with ('/app/logo.svg')
   ✓ it leaves source modules for the other loaders with ('/app/Page.vue')
   ✓ it leaves source modules for the other loaders with ('/app/util.ts')
+  ✓ it resolves an asset import without its Vite suffix, or leaves it external with ('url-suffix')
+  ✓ it resolves an asset import without its Vite suffix, or leaves it external with ('raw-suffix-through-alias')
+  ✓ it resolves an asset import without its Vite suffix, or leaves it external with ('hash-suffix')
+  ✓ it resolves an asset import without its Vite suffix, or leaves it external with ('public-directory-path')
+  ✓ it resolves an asset import without its Vite suffix, or leaves it external with ('public-directory-path-with-suffix')
+  ✓ it resolves an asset import without its Vite suffix, or leaves it external with ('missing-public-path')
+  ✓ it resolves an asset import without its Vite suffix, or leaves it external with ('resolves-external')
+  ✓ it leaves imports that are not assets to the other resolvers
   ✓ it keeps value imports that only a template uses through the TypeScript transform
   ✓ it ignores a default export that only appears in a comment or string with ('default-export-in-line-comment')
   ✓ it ignores a default export that only appears in a comment or string with ('default-export-in-block-comment')
@@ -2600,6 +2631,11 @@
   ✓ it finds no rolldown when neither rolldown nor vite/rolldown resolves
   - it bundles a script setup component that mentions export default in a comment → rolldown is not resolvable.
   - it bundles a generic component whose script tag holds a closing angle bracket → rolldown is not resolvable.
+  ✓ it excludes frontend test files and __tests__ directories when listing Inertia page files
+  - it bundles pages that import assets with Vite suffixes or from the public directory → rolldown is not resolvable.
+  - it tracks a newly added test-named module imported by an Inertia page with dataset "Laravel" → rolldown is not resolvable.
+  - it tracks a newly added test-named module imported by an Inertia page with dataset "Symfony" → rolldown is not resolvable.
+  - it tracks a newly added test-named module imported by an Inertia page with dataset "Symfony without js directory" → rolldown is not resolvable.
 
    PASS  Tests\Unit\Plugins\Tia\WatchPatterns
   ✓ it keeps the built-in fallbacks enabled by default
@@ -2626,6 +2662,30 @@
   ✓ it keeps read capture off when globs are added afterwards
   ✓ it captures reads again on reset
   ✓ it does not change the default watch fallbacks of an excluded read
+  ✓ it excludes co-located frontend test files from Inertia and Livewire default watches with dataset "co-located .test.js"
+  ✓ it excludes co-located frontend test files from Inertia and Livewire default watches with dataset "co-located .test.ts"
+  ✓ it excludes co-located frontend test files from Inertia and Livewire default watches with dataset "co-located .spec.tsx"
+  ✓ it excludes co-located frontend test files from Inertia and Livewire default watches with dataset "page .test.ts"
+  ✓ it excludes co-located frontend test files from Inertia and Livewire default watches with dataset "__tests__ directory"
+  ✓ it excludes co-located frontend test files from Inertia and Livewire default watches with dataset "nested __tests__ directory"
+  ✓ it excludes co-located frontend test files from Browser and Symfony default watches with dataset "browser .test.js"
+  ✓ it excludes co-located frontend test files from Browser and Symfony default watches with dataset "browser .spec.ts"
+  ✓ it excludes co-located frontend test files from Browser and Symfony default watches with dataset "browser __tests__"
+  ✓ it excludes co-located frontend test files from Browser and Symfony default watches with dataset "symfony .test.js"
+  ✓ it excludes co-located frontend test files from Browser and Symfony default watches with dataset "symfony .spec.ts"
+  ✓ it excludes co-located frontend test files from Browser and Symfony default watches with dataset "symfony __tests__"
+  ✓ it keeps watching non-test frontend files with similar names with dataset "test.js"
+  ✓ it keeps watching non-test frontend files with similar names with dataset "spec.ts"
+  ✓ it keeps watching non-test frontend files with similar names with dataset "contest.js"
+  ✓ it keeps watching non-test frontend files with similar names with dataset "Pages/Test.vue"
+  ✓ it keeps watching non-test frontend files with similar names with dataset "prefix before __tests__"
+  ✓ it keeps watching non-test frontend files with similar names with dataset "suffix after __tests__"
+  ✓ it keeps watching non-test frontend files with similar names with dataset "dot-test directory name"
+  ✓ it still honors explicit custom watches targeting frontend test files
+  ✓ it does not select the PHP suite when a co-located frontend test file changes with dataset "co-located .test.js"
+  ✓ it does not select the PHP suite when a co-located frontend test file changes with dataset "co-located .spec.ts"
+  ✓ it does not select the PHP suite when a co-located frontend test file changes with dataset "page .test.ts"
+  ✓ it does not select the PHP suite when a co-located frontend test file changes with dataset "__tests__ directory"
 
    PASS  Tests\Unit\Plugins\Tia\WorkerToken
   ✓ prefers the per-process UNIQUE_TEST_TOKEN over the per-slot TEST_TOKEN, so two workers recycled into the same slot get different tokens
@@ -2992,4 +3052,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 47 skipped, 2239 passed (4872 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 51 skipped, 2295 passed (4945 assertions)
