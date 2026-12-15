@@ -523,7 +523,7 @@ final class Expectation
     {
         return Targeted::make(
             $this,
-            fn (ObjectDescription $object): bool => FloatUsage::lines($object->path) !== [],
+            fn (ObjectDescription $object): bool => FloatUsage::linesOf($object) !== [],
             'to use float',
             FileLineFinder::where(fn (string $line): bool => str_contains($line, 'class')),
         );

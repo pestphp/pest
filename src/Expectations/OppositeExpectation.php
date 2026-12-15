@@ -186,9 +186,9 @@ final readonly class OppositeExpectation
 
         return Targeted::make(
             $original,
-            fn (ObjectDescription $object): bool => FloatUsage::lines($object->path) === [],
+            fn (ObjectDescription $object): bool => FloatUsage::linesOf($object) === [],
             'not to use float',
-            FloatUsage::firstLine(...),
+            FloatUsage::firstLineOf(...),
         );
     }
 

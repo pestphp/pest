@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Pest\Support;
 
+use Pest\Arch\Factories\ObjectDescriptionFactory;
 use PhpToken;
+use PHPUnit\Architecture\Elements\ObjectDescription;
 
 /**
  * @internal
@@ -27,22 +29,78 @@ final class FloatUsage
 
     private const array TOKENS_BEFORE_A_PARAMETER_LIST = [T_FUNCTION, T_FN, T_USE];
 
+    private const array NAME_TOKENS = [T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED];
+
+    /**
+     * @return list<int>
+     */
+    public static function linesOf(ObjectDescription $object): array
+    {
+        $contents = (string) file_get_contents($object->path);
+        $tokens = self::tokens($contents);
+        $lines = self::linesIn($tokens, $contents);
+
+        if (! isset($object->reflectionClass)) {
+            return $lines;
+        }
+
+        $start = $object->reflectionClass->getStartLine();
+        $end = $object->reflectionClass->getEndLine();
+
+        if ($start === false || $end === false) {
+            return $lines;
+        }
+
+        $start = self::declarationStart($tokens, $start);
+
+        return array_values(array_filter($lines, fn (int $line): bool => $line >= $start && $line <= $end));
+    }
+
+    public static function firstLineOf(string $path): int
+    {
+        $object = ObjectDescriptionFactory::make($path);
+
+        return ($object instanceof ObjectDescription ? self::linesOf($object) : self::lines($path))[0] ?? 0;
+    }
+
     /**
      * @return list<int>
      */
     public static function lines(string $path): array
     {
         $contents = (string) file_get_contents($path);
-        $tokens = array_values(array_filter(
+
+        return self::linesIn(self::tokens($contents), $contents);
+    }
+
+    /**
+     * @return list<PhpToken>
+     */
+    private static function tokens(string $contents): array
+    {
+        return array_values(array_filter(
             PhpToken::tokenize($contents),
             fn (PhpToken $token): bool => ! $token->isIgnorable(),
         ));
-        $conversionNames = [...self::CONVERSION_FUNCTIONS, ...self::conversionAliases($tokens)];
+    }
+
+    /**
+     * @param  list<PhpToken>  $tokens
+     * @return list<int>
+     */
+    private static function linesIn(array $tokens, string $contents): array
+    {
+        $imports = self::functionImports($tokens);
         $sourceLines = explode("\n", $contents);
+        $namespace = '';
         $lines = [];
 
         foreach ($tokens as $index => $token) {
-            if (self::usesFloat($tokens, $index, $conversionNames) && ! self::isSuppressed($sourceLines, $token->line)) {
+            if ($token->is(T_NAMESPACE)) {
+                $namespace = self::declaredNamespace($tokens, $index);
+            }
+
+            if (self::usesFloat($tokens, $index, $imports, $namespace) && ! self::isSuppressed($sourceLines, $token->line)) {
                 $lines[] = $token->line;
             }
         }
@@ -50,16 +108,51 @@ final class FloatUsage
         return $lines;
     }
 
-    public static function firstLine(string $path): int
+    /**
+     * @param  list<PhpToken>  $tokens
+     */
+    private static function declarationStart(array $tokens, int $line): int
     {
-        return self::lines($path)[0] ?? 0;
+        $first = array_key_first(array_filter($tokens, fn (PhpToken $token): bool => $token->line >= $line));
+
+        if ($first === null) {
+            return $line;
+        }
+
+        while (($tokens[$first - 1] ?? null)?->text === ']' && ($opening = self::attributeOpening($tokens, $first - 1)) !== null) {
+            $first = $opening;
+        }
+
+        return $tokens[$first]->line;
     }
 
     /**
      * @param  list<PhpToken>  $tokens
-     * @param  list<string>  $conversionNames
      */
-    private static function usesFloat(array $tokens, int $index, array $conversionNames): bool
+    private static function attributeOpening(array $tokens, int $closing): ?int
+    {
+        $depth = 0;
+
+        for ($cursor = $closing; isset($tokens[$cursor]); $cursor--) {
+            $depth += match (true) {
+                $tokens[$cursor]->text === ']' => 1,
+                $tokens[$cursor]->text === '[', $tokens[$cursor]->is(T_ATTRIBUTE) => -1,
+                default => 0,
+            };
+
+            if ($depth === 0) {
+                return $tokens[$cursor]->is(T_ATTRIBUTE) ? $cursor : null;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  list<PhpToken>  $tokens
+     * @param  array<string, string>  $imports
+     */
+    private static function usesFloat(array $tokens, int $index, array $imports, string $namespace): bool
     {
         $token = $tokens[$index];
 
@@ -71,13 +164,40 @@ final class FloatUsage
             return false;
         }
 
-        $name = strtolower(ltrim($token->text, '\\'));
-
-        if (in_array($name, $conversionNames, true)) {
+        if (self::namesConversionFunction($token, $imports, $namespace)) {
             return self::isFunctionCall($tokens, $index);
         }
 
-        return $name === 'float' && self::isTypePosition($tokens, $index);
+        return strtolower(ltrim($token->text, '\\')) === 'float' && self::isTypePosition($tokens, $index);
+    }
+
+    /**
+     * @param  array<string, string>  $imports
+     */
+    private static function namesConversionFunction(PhpToken $name, array $imports, string $namespace): bool
+    {
+        $text = strtolower(ltrim($name->text, '\\'));
+
+        if ($name->is(T_NAME_FULLY_QUALIFIED)) {
+            return in_array($text, self::CONVERSION_FUNCTIONS, true);
+        }
+
+        if (isset($imports[$text])) {
+            return in_array($imports[$text], self::CONVERSION_FUNCTIONS, true);
+        }
+
+        return in_array($text, self::CONVERSION_FUNCTIONS, true)
+            && ($namespace === '' || ! function_exists($namespace.'\\'.$text));
+    }
+
+    /**
+     * @param  list<PhpToken>  $tokens
+     */
+    private static function declaredNamespace(array $tokens, int $index): string
+    {
+        $name = $tokens[$index + 1] ?? null;
+
+        return $name?->is([T_STRING, T_NAME_QUALIFIED]) === true ? $name->text : '';
     }
 
     /**
@@ -230,28 +350,63 @@ final class FloatUsage
 
     /**
      * @param  list<PhpToken>  $tokens
-     * @return list<string>
+     * @return array<string, string>
      */
-    private static function conversionAliases(array $tokens): array
+    private static function functionImports(array $tokens): array
     {
-        $aliases = [];
+        $imports = [];
 
         foreach ($tokens as $index => $token) {
-            if (! $token->is(T_USE) || ($tokens[$index + 1] ?? null)?->is(T_FUNCTION) !== true) {
+            $statement = $tokens[$index + 1] ?? null;
+
+            if (! $token->is(T_USE) || ! $statement instanceof PhpToken || $statement->text === '(') {
                 continue;
             }
 
-            for ($cursor = $index + 2; isset($tokens[$cursor]) && ! in_array($tokens[$cursor]->text, [';', '{'], true); $cursor++) {
-                $imported = strtolower(ltrim($tokens[$cursor]->text, '\\'));
-                $alias = $tokens[$cursor + 2] ?? null;
+            $statementKind = $statement->is([T_FUNCTION, T_CONST]) ? $statement->id : T_USE;
+            $kind = $statementKind;
+            $prefix = '';
 
-                if (in_array($imported, self::CONVERSION_FUNCTIONS, true) && ($tokens[$cursor + 1] ?? null)?->is(T_AS) === true && $alias instanceof PhpToken) {
-                    $aliases[] = strtolower($alias->text);
+            for ($cursor = $index + 1; isset($tokens[$cursor]) && $tokens[$cursor]->text !== ';'; $cursor++) {
+                $name = $tokens[$cursor];
+
+                if ($name->is([T_FUNCTION, T_CONST])) {
+                    $kind = $name->id;
+
+                    continue;
+                }
+
+                if ($name->text === ',') {
+                    $kind = $statementKind;
+
+                    continue;
+                }
+
+                if (! $name->is(self::NAME_TOKENS)) {
+                    continue;
+                }
+
+                if (($tokens[$cursor + 1] ?? null)?->is(T_NS_SEPARATOR) === true) {
+                    $prefix = $name->text.'\\';
+
+                    continue;
+                }
+
+                $imported = strtolower(ltrim($prefix.$name->text, '\\'));
+                $alias = ($tokens[$cursor + 1] ?? null)?->is(T_AS) === true ? $tokens[$cursor + 2] ?? null : null;
+
+                if ($alias instanceof PhpToken) {
+                    $cursor += 2;
+                }
+
+                if ($kind === T_FUNCTION) {
+                    $local = $alias instanceof PhpToken ? $alias->text : substr((string) strrchr('\\'.$imported, '\\'), 1);
+                    $imports[strtolower($local)] = $imported;
                 }
             }
         }
 
-        return $aliases;
+        return $imports;
     }
 
     /**

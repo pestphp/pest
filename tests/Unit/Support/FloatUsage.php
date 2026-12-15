@@ -117,3 +117,59 @@ it('ignores a constant with the name FLOAT after a colon', function (): void {
 
     expect(floatUsageLines($source))->toBeEmpty();
 });
+
+it('ignores a function that a namespaced import names floatval', function (): void {
+    $source = <<<'PHP'
+        <?php
+
+        namespace App;
+
+        use function Vendor\floatval;
+        use function Vendor\{doubleval};
+
+        return floatval('1').doubleval('1');
+        PHP;
+
+    expect(floatUsageLines($source))->toBeEmpty();
+});
+
+it('finds a conversion function that a global import names', function (): void {
+    $source = <<<'PHP'
+        <?php
+
+        namespace App;
+
+        use function floatval;
+        use function \doubleval as convert, Vendor\round;
+
+        return floatval('1').convert('1');
+        PHP;
+
+    expect(floatUsageLines($source))->toBe([8, 8]);
+});
+
+it('ignores a qualified call to a namespaced function with a conversion name', function (): void {
+    $source = <<<'PHP'
+        <?php
+
+        namespace App;
+
+        return Money\floatval('1').\Money\doubleval('1').namespace\floatval('1');
+        PHP;
+
+    expect(floatUsageLines($source))->toBeEmpty();
+});
+
+it('reads a function import inside a mixed group import', function (): void {
+    $source = <<<'PHP'
+        <?php
+
+        namespace App;
+
+        use Money\{Amount, function floatval, Doubleval};
+
+        return floatval('1').doubleval('1');
+        PHP;
+
+    expect(floatUsageLines($source))->toBe([7]);
+});
