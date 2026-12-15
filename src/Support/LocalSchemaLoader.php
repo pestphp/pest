@@ -38,16 +38,21 @@ final class LocalSchemaLoader
         return $this->unresolved;
     }
 
+    public static function isRemote(string $systemId): bool
+    {
+        return preg_match('~^[a-z][a-z\d+.-]+://~i', $systemId) === 1 && stripos($systemId, 'file://') !== 0;
+    }
+
     private function localPath(string $systemId): ?string
     {
-        $path = str_starts_with($systemId, 'file://') ? substr($systemId, strlen('file://')) : $systemId;
+        if (self::isRemote($systemId)) {
+            $copy = $this->directory.DIRECTORY_SEPARATOR.basename((string) parse_url($systemId, PHP_URL_PATH));
 
-        if (is_file($path)) {
-            return $path;
+            return is_file($copy) ? $copy : null;
         }
 
-        $sibling = $this->directory.DIRECTORY_SEPARATOR.basename((string) parse_url($systemId, PHP_URL_PATH));
+        $path = stripos($systemId, 'file://') === 0 ? substr($systemId, strlen('file://')) : $systemId;
 
-        return is_file($sibling) ? $sibling : null;
+        return is_file($path) ? $path : null;
     }
 }

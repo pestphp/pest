@@ -26,20 +26,20 @@ final class XmlSchema
 
         $loader = new LocalSchemaLoader(dirname($schemaPath));
         $usedInternalErrors = libxml_use_internal_errors(true);
+        $queuedErrors = count(libxml_get_errors());
         $previousLoader = libxml_get_external_entity_loader();
 
-        libxml_clear_errors();
         libxml_set_external_entity_loader($loader);
 
         try {
             $document = self::document($xml);
 
             if (! $document instanceof DOMDocument) {
-                return self::loadingErrors();
+                return self::loadingErrors($queuedErrors);
             }
 
             $schemaIsValid = self::validate($document, $schemaPath);
-            $errors = self::messages(libxml_get_errors());
+            $errors = self::errorsSince($queuedErrors);
 
             self::ensureEachImportIsLocal($loader, $schema, $schemaPath);
 
@@ -50,7 +50,6 @@ final class XmlSchema
             return $errors;
         } finally {
             libxml_set_external_entity_loader($previousLoader);
-            libxml_clear_errors();
             libxml_use_internal_errors($usedInternalErrors);
         }
     }
@@ -95,6 +94,10 @@ final class XmlSchema
             return;
         }
 
+        if (! LocalSchemaLoader::isRemote($unresolved)) {
+            throw new InvalidArgumentException(sprintf('The schema [%s] imports [%s], and that file does not exist.', $schema, $unresolved));
+        }
+
         throw new InvalidArgumentException(sprintf(
             'The schema [%s] imports [%s]. Put the file [%s] in [%s], because Pest loads no schema from the network.',
             $schema,
@@ -107,11 +110,19 @@ final class XmlSchema
     /**
      * @return list<string>
      */
-    private static function loadingErrors(): array
+    private static function loadingErrors(int $queuedErrors): array
     {
-        $errors = self::messages(libxml_get_errors());
+        $errors = self::errorsSince($queuedErrors);
 
         return $errors === [] ? ['The XML is empty.'] : $errors;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function errorsSince(int $queuedErrors): array
+    {
+        return self::messages(array_slice(libxml_get_errors(), $queuedErrors));
     }
 
     /**

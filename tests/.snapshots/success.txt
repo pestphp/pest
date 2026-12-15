@@ -1201,6 +1201,12 @@
   ✓ not passes for an invalid invoice
   ✓ not fails for a valid invoice
   ✓ an import from the network is refused when no local file has its name
+  ✓ a missing local import is refused even when a sibling schema has its file name with dataset "beside the declaring schema"
+  ✓ a missing local import is refused even when a sibling schema has its file name with dataset "beside the main schema"
+  ✓ a nested import resolves from the directory of the schema that declares it with dataset "two decimal places"
+  ✓ a nested import resolves from the directory of the schema that declares it with dataset "three decimal places"
+  ✓ the errors that libxml queued before the validation stay in its queue
+  ✓ the validation leaves no error in the queue when libxml does not queue errors
   ✓ a schema that is not valid is refused
   ✓ a schema that does not exist is refused
   ✓ a value that is not xml is refused
@@ -3020,4 +3026,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 48 skipped, 2264 passed (4913 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 48 skipped, 2270 passed (4924 assertions)

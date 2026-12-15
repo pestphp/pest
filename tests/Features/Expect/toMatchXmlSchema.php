@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Pest\Exceptions\InvalidArgumentException;
 use Pest\Exceptions\InvalidExpectationValue;
+use Pest\Support\XmlSchema;
 use PHPUnit\Framework\ExpectationFailedException;
 
 function invoiceXml(string $taxId = '5261040828', string $total = '1230.00'): string
@@ -70,6 +71,58 @@ test('not fails for a valid invoice', function (): void {
 test('an import from the network is refused when no local file has its name', function (): void {
     expect(invoiceXml())->toMatchXmlSchema(fixture('XmlSchema/missing-import.xsd'));
 })->throws(InvalidArgumentException::class, 'imports [http://schemas.example.invalid/2026/01/CountryCodes.xsd]. Put the file [CountryCodes.xsd] in [');
+
+test('a missing local import is refused even when a sibling schema has its file name', function (string $schema, string $import): void {
+    $missing = dirname(fixture('XmlSchema/invoice.xsd')).DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $import);
+
+    expect(fn (): mixed => expect(invoiceXml())->toMatchXmlSchema(fixture("XmlSchema/{$schema}")))
+        ->toThrow(InvalidArgumentException::class)
+        ->toThrow("imports [{$missing}], and that file does not exist.");
+})->with([
+    'beside the declaring schema' => ['missing-nested-import.xsd', 'v2/types.xsd'],
+    'beside the main schema' => ['missing-deep-import.xsd', 'v1/v3/amount.xsd'],
+]);
+
+test('a nested import resolves from the directory of the schema that declares it', function (string $total, bool $matches): void {
+    $xml = <<<XML
+        <?xml version="1.0" encoding="UTF-8"?>
+        <Invoice xmlns="http://example.invalid/invoice"><Total>{$total}</Total></Invoice>
+        XML;
+
+    $matches
+        ? expect($xml)->toMatchXmlSchema(fixture('XmlSchema/nested-import.xsd'))
+        : expect($xml)->not->toMatchXmlSchema(fixture('XmlSchema/nested-import.xsd'));
+})->with([
+    'two decimal places' => ['1230.50', true],
+    'three decimal places' => ['1230.505', false],
+]);
+
+test('the errors that libxml queued before the validation stay in its queue', function (): void {
+    $usedInternalErrors = libxml_use_internal_errors(true);
+    libxml_clear_errors();
+    (new DOMDocument)->loadXML('<Unclosed>');
+    $queued = libxml_get_errors();
+
+    try {
+        expect(XmlSchema::violations(invoiceXml(total: 'zero'), fixture('XmlSchema/invoice.xsd')))->toHaveCount(1)
+            ->and(array_slice(libxml_get_errors(), 0, count($queued)))->toEqual($queued);
+    } finally {
+        libxml_clear_errors();
+        libxml_use_internal_errors($usedInternalErrors);
+    }
+});
+
+test('the validation leaves no error in the queue when libxml does not queue errors', function (): void {
+    $usedInternalErrors = libxml_use_internal_errors(false);
+
+    try {
+        expect(XmlSchema::violations(invoiceXml(total: 'zero'), fixture('XmlSchema/invoice.xsd')))->toHaveCount(1)
+            ->and(libxml_use_internal_errors())->toBeFalse()
+            ->and(libxml_get_errors())->toBeEmpty();
+    } finally {
+        libxml_use_internal_errors($usedInternalErrors);
+    }
+});
 
 test('a schema that is not valid is refused', function (): void {
     expect(invoiceXml())->toMatchXmlSchema(fixture('XmlSchema/broken.xsd'));
