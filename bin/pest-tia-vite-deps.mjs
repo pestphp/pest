@@ -247,6 +247,21 @@ export function stubAsset(id) {
   return { code: 'export default null', moduleType: 'js', moduleSideEffects: false }
 }
 
+// Vite reads suffixes such as `?url` and `?raw` itself and serves `public/` at the
+// site root, so rolldown resolves neither, and one unresolved import fails the whole
+// build. Resolve the asset without its suffix, looking in `public/` first for a
+// root-absolute path as Vite does, and leave it external when that fails.
+export async function resolveAssetImport(source, resolveId, publicDir = resolve(PROJECT_ROOT, 'public')) {
+  const path = source.replace(/[?#].*$/s, '')
+  if (!ASSET_EXT_RE.test(path)) return null
+
+  if (path.startsWith('/') && existsSync(join(publicDir, path))) return { id: join(publicDir, path) }
+
+  const resolved = await resolveId(path)
+
+  return resolved && !resolved.external ? { id: resolved.id } : { id: source, external: true }
+}
+
 // A component used only in a `<template>` has no binding the extracted script reads,
 // so TypeScript elision would drop its import and the edge with it.
 export const TRANSFORM_OPTIONS = { jsx: 'preserve', typescript: { onlyRemoveTypeImports: true } }
@@ -368,6 +383,14 @@ async function main() {
     },
   }
 
+  const assetImport = {
+    name: 'pest-tia-asset-import',
+    resolveId(source, importer) {
+      if (!source) return null
+      return resolveAssetImport(source, (path) => this.resolve(path, importer, { skipSelf: true }))
+    },
+  }
+
   const sfcScript = {
     name: 'pest-tia-sfc-script',
     async load(id) {
@@ -397,7 +420,7 @@ async function main() {
     },
     transform: TRANSFORM_OPTIONS,
     treeshake: false,
-    plugins: [externalBare, assetStub, sfcScript, collector],
+    plugins: [externalBare, assetImport, assetStub, sfcScript, collector],
     logLevel: 'silent',
     onLog: () => {},
   })
