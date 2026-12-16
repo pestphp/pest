@@ -2600,6 +2600,14 @@
   ✓ it stubs assets as JS modules so rolldown does not reject them as CSS with ('/app/logo.svg')
   ✓ it leaves source modules for the other loaders with ('/app/Page.vue')
   ✓ it leaves source modules for the other loaders with ('/app/util.ts')
+  ✓ it resolves an asset import without its Vite suffix, or leaves it external with ('url-suffix')
+  ✓ it resolves an asset import without its Vite suffix, or leaves it external with ('raw-suffix-through-alias')
+  ✓ it resolves an asset import without its Vite suffix, or leaves it external with ('hash-suffix')
+  ✓ it resolves an asset import without its Vite suffix, or leaves it external with ('public-directory-path')
+  ✓ it resolves an asset import without its Vite suffix, or leaves it external with ('public-directory-path-with-suffix')
+  ✓ it resolves an asset import without its Vite suffix, or leaves it external with ('missing-public-path')
+  ✓ it resolves an asset import without its Vite suffix, or leaves it external with ('resolves-external')
+  ✓ it leaves imports that are not assets to the other resolvers
   ✓ it keeps value imports that only a template uses through the TypeScript transform
   ✓ it ignores a default export that only appears in a comment or string with ('default-export-in-line-comment')
   ✓ it ignores a default export that only appears in a comment or string with ('default-export-in-block-comment')
@@ -2608,6 +2616,7 @@
   ✓ it finds no rolldown when neither rolldown nor vite/rolldown resolves
   - it bundles a script setup component that mentions export default in a comment → rolldown is not resolvable.
   - it bundles a generic component whose script tag holds a closing angle bracket → rolldown is not resolvable.
+  - it bundles pages that import assets with Vite suffixes or from the public directory → rolldown is not resolvable.
 
    PASS  Tests\Unit\Plugins\Tia\WatchPatterns
   ✓ it keeps the built-in fallbacks enabled by default
@@ -3000,4 +3009,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 47 skipped, 2247 passed (4898 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 48 skipped, 2255 passed (4906 assertions)

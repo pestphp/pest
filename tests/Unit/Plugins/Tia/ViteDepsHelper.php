@@ -1,5 +1,6 @@
 <?php
 
+use Pest\Plugins\Tia\Graph;
 use Symfony\Component\Process\Exception\ProcessFailedException;
 use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
@@ -568,6 +569,71 @@ function tiaBuildOptionResults(): array
     return $cache = json_decode($process->getOutput(), true, flags: JSON_THROW_ON_ERROR);
 }
 
+function tiaAssetImportFixtures(): array
+{
+    return [
+        'url-suffix' => ['../images/logo.svg?url', ['../images/logo.svg'], ['id' => '/app/images/logo.svg'], ['id' => '/app/images/logo.svg']],
+        'raw-suffix-through-alias' => ['@/icons/x.svg?raw', ['@/icons/x.svg'], ['id' => '/app/resources/js/icons/x.svg'], ['id' => '/app/resources/js/icons/x.svg']],
+        'hash-suffix' => ['./font.woff2#iefix', ['./font.woff2'], ['id' => '/app/font.woff2'], ['id' => '/app/font.woff2']],
+        'public-directory-path' => ['/images/brand.svg', [], null, ['id' => '{public}/images/brand.svg']],
+        'public-directory-path-with-suffix' => ['/images/brand.svg?url', [], null, ['id' => '{public}/images/brand.svg']],
+        'missing-public-path' => ['/images/missing.svg', ['/images/missing.svg'], null, ['id' => '/images/missing.svg', 'external' => true]],
+        'resolves-external' => ['icons/x.svg?raw', ['icons/x.svg'], ['id' => 'icons/x.svg', 'external' => true], ['id' => 'icons/x.svg?raw', 'external' => true]],
+    ];
+}
+
+function tiaAssetImportResults(): array
+{
+    static $cache = null;
+    if ($cache !== null) {
+        return $cache;
+    }
+
+    $public = sys_get_temp_dir().'/pest-tia-public-'.bin2hex(random_bytes(6));
+    mkdir($public.'/images', 0755, true);
+    file_put_contents($public.'/images/brand.svg', '<svg/>');
+    $public = str_replace('\\', '/', (string) realpath($public));
+
+    $payload = [];
+    foreach ([...tiaAssetImportFixtures(), 'source-module' => ['../util.ts?worker', ['../util.ts'], ['id' => '/app/util.ts']]] as $name => [$source, $paths, $resolution]) {
+        $payload[] = ['name' => $name, 'source' => $source, 'resolvable' => $paths === [] ? (object) [] : [$paths[0] => $resolution]];
+    }
+
+    $inputFile = tempnam(sys_get_temp_dir(), 'tia-asset-import-');
+    file_put_contents($inputFile, json_encode($payload));
+
+    $helper = str_replace('\\', '/', tiaViteHelperPath());
+    $input = str_replace('\\', '/', $inputFile);
+
+    $script = <<<JS
+    import { resolveAssetImport } from '{$helper}'
+    import { readFileSync } from 'node:fs'
+    const cases = JSON.parse(readFileSync('{$input}', 'utf8'))
+    const out = {}
+    for (const c of cases) {
+      const requested = []
+      const result = await resolveAssetImport(c.source, async (path) => {
+        requested.push(path)
+        return c.resolvable[path] ?? null
+      }, '{$public}')
+      out[c.name] = { result, requested }
+    }
+    process.stdout.write(JSON.stringify(out))
+    JS;
+
+    $process = new Process(['node', '--input-type=module', '-e', $script]);
+    $process->mustRun();
+
+    @unlink($inputFile);
+    @unlink($public.'/images/brand.svg');
+    @rmdir($public.'/images');
+    @rmdir($public);
+
+    $results = json_decode($process->getOutput(), true, flags: JSON_THROW_ON_ERROR);
+
+    return $cache = ['public' => $public, 'cases' => $results];
+}
+
 function tiaLoadRolldownResults(): array
 {
     static $cache = null;
@@ -724,6 +790,18 @@ it('leaves source modules for the other loaders', function (string $id): void {
     expect(tiaBuildOptionResults()['stubs'][$id])->toBeNull();
 })->with(['/app/Page.vue', '/app/util.ts']);
 
+it('resolves an asset import without its Vite suffix, or leaves it external', function (string $name): void {
+    [, $requested, , $expected] = tiaAssetImportFixtures()[$name];
+    $results = tiaAssetImportResults();
+    $expected['id'] = str_replace('{public}', $results['public'], $expected['id']);
+
+    expect($results['cases'][$name])->toBe(['result' => $expected, 'requested' => $requested]);
+})->with(array_keys(tiaAssetImportFixtures()));
+
+it('leaves imports that are not assets to the other resolvers', function (): void {
+    expect(tiaAssetImportResults()['cases']['source-module'])->toBe(['result' => null, 'requested' => []]);
+});
+
 it('keeps value imports that only a template uses through the TypeScript transform', function (): void {
     expect(tiaBuildOptionResults()['transform']['typescript']['onlyRemoveTypeImports'])->toBeTrue();
 });
@@ -835,4 +913,70 @@ it('bundles a generic component whose script tag holds a closing angle bracket',
             'resources/js/components/SortableList.vue' => ['Items'],
             'resources/js/components/label.ts' => ['Items'],
         ]);
+});
+
+it('bundles pages that import assets with Vite suffixes or from the public directory', function (): void {
+    $rolldown = tiaRolldownPackageDir();
+    if ($rolldown === null) {
+        $this->markTestSkipped('rolldown is not resolvable.');
+    }
+
+    $root = sys_get_temp_dir().'/pest-tia-rolldown-assets-'.bin2hex(random_bytes(6));
+    mkdir($root.'/resources/js/pages', 0755, true);
+    mkdir($root.'/resources/js/components', 0755, true);
+    mkdir($root.'/resources/images', 0755, true);
+    mkdir($root.'/public/images', 0755, true);
+    mkdir($root.'/node_modules', 0755, true);
+    $root = realpath($root);
+
+    symlink($rolldown, $root.'/node_modules/rolldown');
+    file_put_contents($root.'/package.json', '{}');
+    file_put_contents($root.'/tsconfig.json', '{"compilerOptions":{"paths":{"@/*":["./resources/*"]}}}');
+    file_put_contents($root.'/resources/images/logo.svg', '<svg/>');
+    file_put_contents($root.'/public/images/brand.svg', '<svg/>');
+    file_put_contents($root.'/resources/js/pages/Login.vue', <<<'VUE'
+    <script setup lang="ts">
+    import Logo from '../components/Logo.vue'
+    import brand from '/images/brand.svg'
+    </script>
+    <template><Logo /></template>
+    VUE);
+    file_put_contents($root.'/resources/js/components/Logo.vue', <<<'VUE'
+    <script setup lang="ts">
+    import url from '../../images/logo.svg?url'
+    import raw from '@/images/logo.svg?raw'
+    </script>
+    <template><img :src="url" /></template>
+    VUE);
+
+    $process = new Process(['node', tiaViteHelperPath(), $root]);
+    $process->run();
+
+    unlink($root.'/node_modules/rolldown');
+    foreach (['resources/js/pages/Login.vue', 'resources/js/components/Logo.vue', 'resources/images/logo.svg', 'public/images/brand.svg', 'tsconfig.json', 'package.json'] as $file) {
+        @unlink($root.'/'.$file);
+    }
+    foreach (['node_modules', 'resources/js/pages', 'resources/js/components', 'resources/js', 'resources/images', 'resources', 'public/images', 'public', ''] as $dir) {
+        @rmdir($root.'/'.$dir);
+    }
+
+    expect($process->getExitCode())->toBe(0, $process->getErrorOutput());
+
+    $jsFileToComponents = json_decode($process->getOutput(), true, flags: JSON_THROW_ON_ERROR);
+
+    expect($jsFileToComponents)->toMatchArray([
+        'resources/js/components/Logo.vue' => ['Login'],
+        'resources/images/logo.svg' => ['Login'],
+        'public/images/brand.svg' => ['Login'],
+    ]);
+
+    $graph = new Graph($root);
+    $graph->replaceJsFileToComponents($jsFileToComponents);
+    $graph->replaceTestInertiaComponents([
+        'tests/Feature/LoginTest.php' => ['Login'],
+        'tests/Feature/DashboardTest.php' => ['Dashboard'],
+    ]);
+
+    expect($graph->affected(['public/images/brand.svg']))->toBe(['tests/Feature/LoginTest.php'])
+        ->and($graph->affected(['resources/images/logo.svg']))->toBe(['tests/Feature/LoginTest.php']);
 });
