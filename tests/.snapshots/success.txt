@@ -460,6 +460,17 @@
    PASS  Tests\Features\Expect\not
   ✓ not property calls
 
+   PASS  Tests\Features\Expect\notToBeUsedIn
+  ✓ single subject negation fails when the target uses the subject
+  ✓ single subject negation passes when the target does not use the subject
+  ✓ multi subject negation fails when the target uses the last subject
+  ✓ multi subject negation fails when the target uses the first subject
+  ✓ multi subject negation passes when the target uses no subject
+  ✓ multi subject negation fails when any listed target uses any subject
+  ✓ multi subject negation passes when the violating target is ignored
+  ✓ multi subject negation fails when an unrelated target is ignored
+  ✓ positive to be used in still fails when the target skips one subject
+
    PASS  Tests\Features\Expect\notToUse
   ✓ single target negation fails when the target uses the dependency
   ✓ single target negation passes when the target does not use the dependency
@@ -3004,4 +3015,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 48 skipped, 2250 passed (4886 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 48 skipped, 2259 passed (4927 assertions)
