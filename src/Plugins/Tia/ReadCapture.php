@@ -307,12 +307,18 @@ final class ReadCapture
             set_error_handler(static fn (): bool => true);
 
             try {
-                return ($flags & STREAM_URL_STAT_LINK) !== 0 ? lstat($path) : stat($path);
+                $stat = ($flags & STREAM_URL_STAT_LINK) !== 0 ? lstat($path) : stat($path);
             } catch (RuntimeException) {
                 return false;
             } finally {
                 restore_error_handler();
             }
+
+            if (! is_array($stat) || ($flags & STREAM_URL_STAT_LINK) !== 0) {
+                return $stat;
+            }
+
+            return $this->withNativeAccess($stat, $path);
         });
     }
 
@@ -381,6 +387,88 @@ final class ReadCapture
         $stat = $wrapper->url_stat($path, $flags);
 
         return is_array($stat) ? $stat : false;
+    }
+
+    /**
+     * @param  array<int|string, int>  $stat
+     * @return array<int|string, int>
+     */
+    private function withNativeAccess(array $stat, string $path): array
+    {
+        $identity = $this->processIdentity();
+
+        if ($identity === null) {
+            return $stat;
+        }
+
+        [$uid, $gid, $groups] = $identity;
+
+        $access = [is_readable($path), is_writable($path), is_executable($path)];
+
+        if ($this->reportsAccess($stat, $uid, $gid, $groups) === $access) {
+            return $stat;
+        }
+
+        $owner = ($access[0] ? 0400 : 0) | ($access[1] ? 0200 : 0) | ($access[2] ? 0100 : 0);
+
+        $stat['uid'] = $stat[4] = $uid;
+        $stat['mode'] = $stat[2] = ($stat['mode'] & ~0700) | $owner;
+
+        return $stat;
+    }
+
+    /**
+     * @param  array<int|string, int>  $stat
+     * @param  array<int, int>  $groups
+     * @return array{bool, bool, bool}
+     */
+    private function reportsAccess(array $stat, int $uid, int $gid, array $groups): array
+    {
+        $mode = $stat['mode'] ?? 0;
+        $owner = $stat['uid'] ?? 0;
+        $group = $stat['gid'] ?? 0;
+
+        [$read, $write, $execute] = match (true) {
+            $owner === $uid => [0400, 0200, 0100],
+            $group === $gid, in_array($group, $groups, true) => [0040, 0020, 0010],
+            default => [0004, 0002, 0001],
+        };
+
+        return [($mode & $read) !== 0, ($mode & $write) !== 0, ($mode & $execute) !== 0];
+    }
+
+    /**
+     * @return array{int, int, array<int, int>}|null
+     */
+    private function processIdentity(): ?array
+    {
+        static $identity = null;
+
+        if ($identity !== null) {
+            return $identity;
+        }
+
+        if (function_exists('posix_getuid') && function_exists('posix_getgid') && function_exists('posix_getgroups')) {
+            $groups = posix_getgroups();
+
+            return $identity = [posix_getuid(), posix_getgid(), $groups === false ? [] : $groups];
+        }
+
+        $probe = @tempnam(sys_get_temp_dir(), 'pest_');
+
+        if ($probe === false) {
+            return null;
+        }
+
+        $stat = @stat($probe);
+
+        @unlink($probe);
+
+        if ($stat === false) {
+            return null;
+        }
+
+        return $identity = [$stat['uid'], $stat['gid'], []];
     }
 
     private function isRead(string $mode, int $options): bool

@@ -438,6 +438,68 @@ describe('the file wrapper', function (): void {
         'a dangling link' => [true],
         'a missing path' => [false],
     ])->skipOnWindows();
+
+    it('answers permission checks as plain PHP does while a test records', function (): void {
+        $directory = sys_get_temp_dir().DIRECTORY_SEPARATOR.'pest-read-capture-'.bin2hex(random_bytes(8));
+        mkdir($directory);
+
+        $paths = [
+            'readable' => $directory.'/readable.txt',
+            'locked' => $directory.'/locked.txt',
+            'batch' => $directory.'/script.bat',
+            'folder' => $directory.'/folder',
+        ];
+
+        file_put_contents($paths['readable'], 'abc');
+        file_put_contents($paths['locked'], 'abc');
+        file_put_contents($paths['batch'], 'rem');
+        mkdir($paths['folder'], 0755);
+        chmod($paths['locked'], 0000);
+
+        $probe = function () use ($paths): array {
+            $results = [];
+
+            foreach ($paths as $name => $path) {
+                $url = 'file:///'.ltrim(str_replace('\\', '/', $path), '/');
+
+                clearstatcache();
+
+                $file = new SplFileInfo($path);
+
+                $results[$name] = [
+                    'plain' => [is_readable($path), is_writable($path), is_executable($path)],
+                    'url' => [is_readable($url), is_writable($url), is_executable($url)],
+                    'SplFileInfo' => [$file->isReadable(), $file->isWritable(), $file->isExecutable()],
+                ];
+            }
+
+            return $results;
+        };
+
+        $captured = [];
+
+        try {
+            $plain = $probe();
+
+            tiaReadCaptureLinks(function () use ($probe, &$captured): void {
+                $captured = $probe();
+            });
+        } finally {
+            chmod($paths['locked'], 0644);
+
+            foreach ($paths as $path) {
+                if (is_dir($path)) {
+                    rmdir($path);
+                } else {
+                    unlink($path);
+                }
+            }
+
+            rmdir($directory);
+        }
+
+        expect($captured)->toBe($plain);
+    });
 });
 
 describe('a wrapper already registered for file://', function (): void {
