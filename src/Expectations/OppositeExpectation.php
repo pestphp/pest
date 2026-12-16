@@ -606,10 +606,17 @@ final readonly class OppositeExpectation
     /**
      * @param  array<int, string>|string  $targets
      */
-    public function toBeUsedIn(array|string $targets): ArchExpectation
+    public function toBeUsedIn(array|string $targets): GroupArchExpectation
     {
         /** @var Expectation<array<int, string>|string> $original */
         $original = $this->original;
+
+        if (is_array($original->value)) {
+            return GroupArchExpectation::fromExpectations($original, array_map(
+                fn (string $subject): GroupArchExpectation => new self(new Expectation($subject))->toBeUsedIn($targets),
+                $original->value,
+            ));
+        }
 
         return GroupArchExpectation::fromExpectations($original, array_map(fn (string $target): GroupArchExpectation => ToBeUsedIn::make($original, $target)->opposite(
             fn (): never => $this->throwExpectationFailedException('toBeUsedIn', $target),
