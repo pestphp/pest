@@ -14,6 +14,17 @@ function fingerprintGit(string $cwd, string ...$args): void
     $process->mustRun();
 }
 
+function fingerprintRestoreDirectory(?string $set = null): string
+{
+    static $original = '';
+
+    if ($set !== null) {
+        $original = $set;
+    }
+
+    return $original;
+}
+
 function fingerprintRepository(): string
 {
     $root = sys_get_temp_dir().DIRECTORY_SEPARATOR.'pest_fingerprint_'.uniqid();
@@ -23,6 +34,8 @@ function fingerprintRepository(): string
     fingerprintGit($root, 'config', 'user.email', 'pest@example.com');
     fingerprintGit($root, 'config', 'user.name', 'Pest');
 
+    chdir($root);
+
     return $root;
 }
 
@@ -30,6 +43,12 @@ function fingerprintRemoveDirectory(string $path): void
 {
     if (! is_dir($path)) {
         return;
+    }
+
+    $cwd = getcwd();
+
+    if (is_string($cwd) && ($cwd === $path || str_starts_with($cwd, $path.DIRECTORY_SEPARATOR))) {
+        chdir(dirname($path));
     }
 
     $iterator = new RecursiveIteratorIterator(
@@ -44,6 +63,16 @@ function fingerprintRemoveDirectory(string $path): void
 
     @rmdir($path);
 }
+
+beforeEach(function (): void {
+    fingerprintRestoreDirectory((string) getcwd());
+    ExternalSources::flush();
+});
+
+afterEach(function (): void {
+    chdir(fingerprintRestoreDirectory());
+    ExternalSources::flush();
+});
 
 describe('compute()', function (): void {
     it('fingerprints tracked structural files in a regular clone', function (): void {
@@ -188,6 +217,53 @@ describe('compute()', function (): void {
                 ->and(Fingerprint::structuralMatches($forward, $reversed))->toBeFalse();
         } finally {
             fingerprintRemoveDirectory($root);
+        }
+    });
+
+    it('fingerprints the head and dirty state of another git repository', function (): void {
+        $root = (string) realpath(fingerprintRepository());
+        $package = $root.'-package';
+        mkdir($package.'/src', 0777, true);
+        fingerprintGit($package, 'init', '-q');
+        fingerprintGit($package, 'config', 'user.email', 'pest@example.com');
+        fingerprintGit($package, 'config', 'user.name', 'Pest');
+        file_put_contents($package.'/src/Shared.php', "<?php\n");
+        fingerprintGit($package, 'add', '-A');
+        fingerprintGit($package, 'commit', '-q', '-m', 'init');
+
+        file_put_contents($root.'/composer.json', (string) json_encode([
+            'autoload' => ['psr-4' => ['Shared\\' => '../'.basename($package).'/src']],
+        ]));
+        fingerprintGit($root, 'add', '-A');
+        fingerprintGit($root, 'commit', '-q', '-m', 'init');
+
+        try {
+            $clean = Fingerprint::compute($root);
+
+            expect($clean['structural'])->toHaveKey('external_repositories');
+
+            file_put_contents($package.'/README.md', "readme\n");
+
+            expect(Fingerprint::structuralMatches($clean, Fingerprint::compute($root)))->toBeTrue();
+
+            file_put_contents($package.'/src/Shared.php', "<?php\n\n\$shared = 2;\n");
+
+            $dirty = Fingerprint::compute($root);
+
+            expect(Fingerprint::structuralMatches($clean, $dirty))->toBeFalse()
+                ->and(Fingerprint::structuralDrift($clean, $dirty))->toBe(['external_repositories']);
+
+            fingerprintGit($package, 'add', '-A');
+            fingerprintGit($package, 'commit', '-q', '-m', 'change');
+
+            $moved = Fingerprint::compute($root);
+
+            expect(Fingerprint::structuralDrift($dirty, $moved))->toBe(['external_repositories'])
+                ->and(Fingerprint::structuralMatches($clean, $moved))->toBeFalse();
+        } finally {
+            ExternalSources::flush();
+            fingerprintRemoveDirectory($root);
+            fingerprintRemoveDirectory($package);
         }
     });
 });

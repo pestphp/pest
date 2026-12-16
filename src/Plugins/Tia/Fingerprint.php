@@ -14,7 +14,7 @@ use Symfony\Component\Process\Exception\ExceptionInterface as ProcessException;
  */
 final readonly class Fingerprint
 {
-    private const int SCHEMA_VERSION = 19;
+    private const int SCHEMA_VERSION = 20;
 
     /**
      * @var array<int, class-string<Lockfile>>
@@ -60,6 +60,12 @@ final readonly class Fingerprint
 
         if ($includePaths !== []) {
             $structural['include_path'] = hash('xxh128', serialize($includePaths));
+        }
+
+        $externalRepositories = ExternalSources::externalRepositories($projectRoot, $arguments);
+
+        if ($externalRepositories !== []) {
+            $structural['external_repositories'] = hash('xxh128', serialize($externalRepositories));
         }
 
         return [
