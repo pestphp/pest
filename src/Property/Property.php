@@ -14,6 +14,7 @@ use PHPUnit\Framework\IncompleteTest;
 use PHPUnit\Framework\SkippedTest;
 use Random\Engine\Xoshiro256StarStar;
 use Random\Randomizer;
+use ReflectionFunction;
 use Throwable;
 
 final class Property
@@ -59,8 +60,9 @@ final class Property
 
             if ($result instanceof Counterexample) {
                 $shrinker = new Shrinker(fn (Choices $choices): Verdict|Counterexample => $this->probe($choices, $property), $result);
+                $counterexample = $shrinker->shrink();
 
-                throw new PropertyFalsified($shrinker->shrink(), $property, $passed, $shrinker->improvements(), $seed);
+                throw new PropertyFalsified($counterexample, $this->values(Choices::replay($counterexample->choices)), $property, $passed, $shrinker->improvements(), $seed);
             }
 
             if ($result instanceof Rejection) {
@@ -78,12 +80,10 @@ final class Property
     private function attempt(Choices $choices, Closure $property): Verdict|Rejection|Counterexample
     {
         try {
-            $values = array_map(fn (Arbitrary $arbitrary): mixed => $arbitrary->generate($choices), $this->arbitraries);
+            $arguments = $this->values($choices);
         } catch (Rejection $rejection) {
             return $rejection;
         }
-
-        $arguments = $values;
 
         try {
             $result = $property(...$arguments);
@@ -98,10 +98,32 @@ final class Property
         } catch (SkippedTest|IncompleteTest|InvalidArgumentException $signal) {
             throw $signal;
         } catch (Throwable $failure) {
-            return new Counterexample($choices->recorded(), $values, $failure);
+            return new Counterexample($choices->recorded(), $failure, $this->origin($failure, $property));
         }
 
         return Verdict::Passed;
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    private function values(Choices $choices): array
+    {
+        return array_map(fn (Arbitrary $arbitrary): mixed => $arbitrary->generate($choices), $this->arbitraries);
+    }
+
+    private function origin(Throwable $failure, Closure $property): string
+    {
+        $file = new ReflectionFunction($property)->getFileName();
+        $frames = [['file' => $failure->getFile(), 'line' => $failure->getLine()], ...$failure->getTrace()];
+
+        foreach ($frames as $frame) {
+            if (($frame['file'] ?? null) === $file) {
+                return sprintf('%s at line %d', $failure::class, $frame['line'] ?? 0);
+            }
+        }
+
+        return sprintf('%s in %s at line %d', $failure::class, $failure->getFile(), $failure->getLine());
     }
 
     private function probe(Choices $choices, Closure $property): Verdict|Counterexample

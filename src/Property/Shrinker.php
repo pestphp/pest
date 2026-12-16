@@ -213,7 +213,7 @@ final class Shrinker
         $this->attempts++;
         $result = ($this->attempt)(Choices::replay($choices));
 
-        if (! $result instanceof Counterexample || ! $this->isSimpler($result->choices, $this->best->choices)) {
+        if (! $result instanceof Counterexample || $result->origin !== $this->best->origin || ! $this->isSimpler($result->choices, $this->best->choices)) {
             return false;
         }
 

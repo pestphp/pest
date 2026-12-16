@@ -14,7 +14,10 @@ use Throwable;
 
 final class PropertyFalsified extends AssertionFailedError
 {
-    public function __construct(Counterexample $counterexample, Closure $property, int $passed, int $shrinks, public readonly int $seed)
+    /**
+     * @param  list<mixed>  $values
+     */
+    public function __construct(Counterexample $counterexample, array $values, Closure $property, int $passed, int $shrinks, public readonly int $seed)
     {
         parent::__construct(implode("\n\n", [
             $this->failure($counterexample->failure),
@@ -24,7 +27,7 @@ final class PropertyFalsified extends AssertionFailedError
                 $passed === 1 ? 'example' : 'examples',
                 $shrinks,
                 $shrinks === 1 ? 'shrink' : 'shrinks',
-                $this->arguments($counterexample->values, $property),
+                $this->arguments($values, $property),
             ),
             sprintf('Reproduce it with ->seed(%d).', $seed),
         ]), 0, $counterexample->failure);

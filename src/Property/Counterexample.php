@@ -13,11 +13,10 @@ final readonly class Counterexample
 {
     /**
      * @param  list<int>  $choices
-     * @param  list<mixed>  $values
      */
     public function __construct(
         public array $choices,
-        public array $values,
         public Throwable $failure,
+        public string $origin,
     ) {}
 }

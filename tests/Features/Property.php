@@ -5,7 +5,11 @@ declare(strict_types=1);
 use Pest\Exceptions\InvalidArgumentException;
 use Pest\Exceptions\PropertyFalsified;
 use Pest\Exceptions\PropertyUnsatisfiable;
+use Pest\Property\Choices;
+use Pest\Property\Counterexample;
 use Pest\Property\Gen;
+use Pest\Property\Shrinker;
+use Pest\Property\Verdict;
 use PHPUnit\Framework\ExpectationFailedException;
 
 function falsify(Closure $check): PropertyFalsified
@@ -142,6 +146,68 @@ it('reports the arguments before a property changes them by reference', function
     expect($falsified->getMessage())->toContain("0 => 1,\n      1 => 0,");
 });
 
+it('reports the arguments that the property received before it changed an object', function (): void {
+    $falsified = falsify(fn () => forAll(Gen::integers(0, 100)->map(fn (int $amount): stdClass => (object) ['amount' => $amount]))
+        ->seed(1)
+        ->check(function (stdClass $payment): bool {
+            $payment->amount = -1;
+
+            return false;
+        }));
+
+    expect($falsified->getMessage())->toContain("'amount' => 0")->not->toContain('-1');
+});
+
+it('gives each run its own copy of an object that a generator holds', function (Closure $generator): void {
+    $account = new ArrayObject;
+
+    forAll($generator($account))->runs(10)->check(function (ArrayObject $received) use ($account): void {
+        expect($received)->toBeEmpty()->not->toBe($account);
+
+        $received->append('payment');
+    });
+
+    expect($account)->toBeEmpty();
+})->with([
+    'constant' => [fn (ArrayObject $account): mixed => Gen::constant($account)],
+    'elements' => [fn (ArrayObject $account): mixed => Gen::elements($account)],
+]);
+
+it('reports the original object when the property changed a constant', function (): void {
+    $falsified = falsify(fn () => forAll(Gen::constant(new ArrayObject(['net' => 100])))->check(function (ArrayObject $invoice): bool {
+        $invoice['net'] = -1;
+
+        return false;
+    }));
+
+    expect($falsified->getMessage())->toContain("'net' => 100")->not->toContain('-1');
+});
+
+it('keeps an enum case as the same instance', function (): void {
+    forAll(Gen::elements(Verdict::Passed))->runs(3)->check(fn (Verdict $verdict) => expect($verdict)->toBe(Verdict::Passed));
+});
+
+it('shrinks only to a counterexample with the original failure', function (): void {
+    $falsified = falsify(fn () => forAll(Gen::integers(0, 1000))
+        ->seed(1)
+        ->check(fn (int $divisor) => expect(intdiv(1000, $divisor))->toBeGreaterThan(20)));
+
+    expect($falsified->getMessage())->toStartWith('Failed asserting that 20 is greater than 20.')
+        ->toContain('$divisor = 48')
+        ->and($falsified->getPrevious())->toBeInstanceOf(ExpectationFailedException::class);
+});
+
+it('does not shrink to a failure from another origin', function (): void {
+    $attempt = fn (Choices $choices): Counterexample => $choices->draw(1000) >= 500
+        ? new Counterexample($choices->recorded(), new RuntimeException('large'), 'line 10')
+        : new Counterexample($choices->recorded(), new RuntimeException('small'), 'line 11');
+
+    $best = new Shrinker($attempt, new Counterexample([700], new RuntimeException('large'), 'line 10'))->shrink();
+
+    expect($best->choices)->toBe([500])
+        ->and($best->failure->getMessage())->toBe('large');
+});
+
 it('keeps the counterexample when a shrink probe skips the test', function (): void {
     $falsified = falsify(fn () => forAll(Gen::integers(0, 1))->seed(6)->check(function (int $number): bool {
         if ($number === 0) {
@@ -203,19 +269,25 @@ it('shrinks a decimal to the smallest amount that fails', function (): void {
     expect($falsified->getMessage())->toContain("\$amount = '19.99'");
 });
 
-it('rejects a scale that no integer can hold before it builds the bound', function (): void {
-    Gen::decimals('1', '2', 10_000_000);
-})->throws(InvalidArgumentException::class, 'The bound [1] is outside the range of an integer at scale 10000000.');
+it('rejects a bound that no integer can hold at the scale', function (): void {
+    Gen::decimals('1', '2', 19);
+})->throws(InvalidArgumentException::class, 'The bound [1] is outside the range of an integer at scale 19.');
 
-it('accepts a bound with leading zeros after the point at a large scale', function (): void {
-    forAll(Gen::decimals('0.00000000000000000001', '0.00000000000000000001', 20))
-        ->runs(1)
-        ->check(fn (string $amount): bool => $amount === '0.00000000000000000001');
-});
+it('accepts the largest scale', function (string $bound): void {
+    forAll(Gen::decimals($bound, $bound, 19))->runs(1)->check(fn (string $amount) => expect($amount)->toBe($bound));
+})->with([
+    'zero' => ['0.0000000000000000000'],
+    'smallest step' => ['0.0000000000000000001'],
+    'largest amount' => ['0.9223372036854775807'],
+]);
 
-it('accepts a bound of zero at any scale', function (): void {
-    forAll(Gen::decimals('0', '0', 30))->runs(1)->check(fn (string $amount): bool => $amount === '0.'.str_repeat('0', 30));
-});
+it('rejects a scale outside 0 to 19', function (int $scale): void {
+    expect(fn () => Gen::decimals('0', '0', $scale))->toThrow(InvalidArgumentException::class, "Gen::decimals() needs a scale from 0 to 19, and the scale is [{$scale}].");
+})->with([
+    'negative' => [-1],
+    'one more than the largest' => [20],
+    'largest integer' => [PHP_INT_MAX],
+]);
 
 it('rejects a decimal bound that is not a number', function (string $bound, string $message): void {
     expect(fn () => Gen::decimals($bound, '10.00'))->toThrow(InvalidArgumentException::class, $message);

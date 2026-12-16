@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Pest\Property;
 
+use DeepCopy\DeepCopy;
 use Pest\Exceptions\InvalidArgumentException;
 use Pest\Exceptions\ShouldNotHappen;
 
@@ -47,7 +48,7 @@ final class Gen
      */
     public static function constant(mixed $value): Arbitrary
     {
-        return new Arbitrary(fn (Choices $choices): mixed => $value);
+        return new Arbitrary(fn (Choices $choices): mixed => self::copy($value));
     }
 
     /**
@@ -64,7 +65,7 @@ final class Gen
             throw new InvalidArgumentException('Gen::elements() needs one value or more.');
         }
 
-        return new Arbitrary(fn (Choices $choices): mixed => $values[$choices->draw(count($values) - 1)]);
+        return new Arbitrary(fn (Choices $choices): mixed => self::copy($values[$choices->draw(count($values) - 1)]));
     }
 
     /**
@@ -125,8 +126,8 @@ final class Gen
      */
     public static function decimals(string $min, string $max, int $scale = 2): Arbitrary
     {
-        if ($scale < 0) {
-            throw new InvalidArgumentException('Gen::decimals() needs a scale of 0 or more.');
+        if ($scale < 0 || $scale > self::DIGITS_OF_THE_LARGEST_INTEGER) {
+            throw new InvalidArgumentException(sprintf('Gen::decimals() needs a scale from 0 to %d, and the scale is [%d].', self::DIGITS_OF_THE_LARGEST_INTEGER, $scale));
         }
 
         return self::integers(self::toMinorUnits($min, $scale), self::toMinorUnits($max, $scale))
@@ -145,6 +146,17 @@ final class Gen
             fn (Arbitrary $arbitrary): mixed => $arbitrary->generate($choices),
             $arbitraries,
         ));
+    }
+
+    /**
+     * @template TValue
+     *
+     * @param  TValue  $value
+     * @return TValue
+     */
+    private static function copy(mixed $value): mixed
+    {
+        return is_object($value) || is_array($value) ? new DeepCopy()->skipUncloneable()->copy($value) : $value;
     }
 
     private static function continuesList(Choices $choices, int $size, int $minSize, int $maxSize): bool

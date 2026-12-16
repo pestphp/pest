@@ -1440,6 +1440,13 @@
   ✓ it rejects a property that is a generator
   ✓ it rejects a property that returns a generator of another function
   ✓ it reports the arguments before a property changes them by reference
+  ✓ it reports the arguments that the property received before it changed an object
+  ✓ it gives each run its own copy of an object that a generator holds with dataset "constant"
+  ✓ it gives each run its own copy of an object that a generator holds with dataset "elements"
+  ✓ it reports the original object when the property changed a constant
+  ✓ it keeps an enum case as the same instance
+  ✓ it shrinks only to a counterexample with the original failure
+  ✓ it does not shrink to a failure from another origin
   ✓ it keeps the counterexample when a shrink probe skips the test
   ✓ it keeps the counterexample when a generator throws during shrinking
   ✓ it keeps shrinking after a replay that is not simpler
@@ -1452,9 +1459,13 @@
   ✓ it generates decimals with the exact scale inside the bounds
   ✓ it generates decimals at scale zero
   ✓ it shrinks a decimal to the smallest amount that fails
-  ✓ it rejects a scale that no integer can hold before it builds the bound
-  ✓ it accepts a bound with leading zeros after the point at a large scale
-  ✓ it accepts a bound of zero at any scale
+  ✓ it rejects a bound that no integer can hold at the scale
+  ✓ it accepts the largest scale with dataset "zero"
+  ✓ it accepts the largest scale with dataset "smallest step"
+  ✓ it accepts the largest scale with dataset "largest amount"
+  ✓ it rejects a scale outside 0 to 19 with dataset "negative"
+  ✓ it rejects a scale outside 0 to 19 with dataset "one more than the largest"
+  ✓ it rejects a scale outside 0 to 19 with dataset "largest integer"
   ✓ it rejects a decimal bound that is not a number with dataset "text"
   ✓ it rejects a decimal bound that is not a number with dataset "too precise"
   ✓ it rejects a decimal bound that is not a number with dataset "too large"
@@ -3038,4 +3049,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 47 skipped, 2283 passed (10087 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 47 skipped, 2294 passed (10168 assertions)
