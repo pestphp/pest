@@ -2312,6 +2312,8 @@
   ✓ Laravel boot files → it keeps the recorded edges of a boot file that no pattern watches
   ✓ Laravel boot files → it does not treat the framework cache as a boot file
   ✓ Laravel boot files → it watches the config and bootstrap files in the Laravel defaults
+  ✓ custom watch patterns → it applies to a file the graph links to another test
+  ✓ custom watch patterns → it leaves the default patterns to files the graph does not know
   ✓ clearResults() → it drops the results of the fallback branch too
   ✓ branch baseline over the fallback → it reads results written after an earlier read
   ✓ pruneMissingBranches() → it keeps a branch whose name is a number
@@ -3004,4 +3006,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 48 skipped, 2250 passed (4886 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 48 skipped, 2252 passed (4888 assertions)
