@@ -89,6 +89,8 @@
   ✓ it has plugin
   - it adds coverage if --coverage exist → Coverage is not available
   ✓ it gives each process its own coverage report path
+  - it keeps the --coverage-php path given with --coverage with dataset "with an equals sign" → Coverage is not available
+  - it keeps the --coverage-php path given with --coverage with dataset "with a separate value" → Coverage is not available
   ✓ it adds coverage if --min exist
   ✓ it adds coverage if --exactly exist
   ✓ it adds coverage if --only-covered exist
@@ -3141,4 +3143,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 51 skipped, 2376 passed (5092 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 53 skipped, 2376 passed (5092 assertions)

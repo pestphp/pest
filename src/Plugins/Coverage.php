@@ -86,6 +86,8 @@ final class Coverage implements AddsOutput, HandlesArguments, Terminable
 
     private bool $thresholdRunsOnMerge = false;
 
+    private ?string $reportPath = null;
+
     public function __construct(private readonly OutputInterface $output) {}
 
     public function handleArguments(array $originals): array
@@ -108,6 +110,24 @@ final class Coverage implements AddsOutput, HandlesArguments, Terminable
         $input = new ArgvInput($arguments, new InputDefinition($inputs));
         if ((bool) $input->getOption(self::COVERAGE_OPTION)) {
             $this->coverage = true;
+
+            if (! SupportCoverage::isAvailable()) {
+                if (SupportCoverage::usingXdebug()) {
+                    $this->output->writeln([
+                        '',
+                        "  <fg=default;bg=red;options=bold> ERROR </> Unable to get coverage using Xdebug. Did you set <href=https://xdebug.org/docs/code_coverage#mode>Xdebug's coverage mode</>?</>",
+                        '',
+                    ]);
+                } else {
+                    $this->output->writeln([
+                        '',
+                        '  <fg=default;bg=red;options=bold> ERROR </> No code coverage driver is available.</>',
+                        '',
+                    ]);
+                }
+
+                exit(1);
+            }
 
             $shard = $this->detectShard($originals);
 
@@ -134,26 +154,16 @@ final class Coverage implements AddsOutput, HandlesArguments, Terminable
                 $originals[] = '--coverage-php';
                 $originals[] = $coverageDir.DIRECTORY_SEPARATOR.$this->shardIndex.'-of-'.$this->shardTotal.'.cov';
             } else {
-                $originals[] = '--coverage-php';
-                $originals[] = SupportCoverage::getPath();
-            }
+                $this->reportPath = $this->findPhpReportTarget($originals);
 
-            if (! SupportCoverage::isAvailable()) {
-                if (SupportCoverage::usingXdebug()) {
-                    $this->output->writeln([
-                        '',
-                        "  <fg=default;bg=red;options=bold> ERROR </> Unable to get coverage using Xdebug. Did you set <href=https://xdebug.org/docs/code_coverage#mode>Xdebug's coverage mode</>?</>",
-                        '',
-                    ]);
-                } else {
-                    $this->output->writeln([
-                        '',
-                        '  <fg=default;bg=red;options=bold> ERROR </> No code coverage driver is available.</>',
-                        '',
-                    ]);
+                if ($this->reportPath === null) {
+                    $this->reportPath = SupportCoverage::getPath();
+
+                    $originals[] = '--coverage-php';
+                    $originals[] = $this->reportPath;
+                } elseif (is_file($this->reportPath)) {
+                    unlink($this->reportPath);
                 }
-
-                exit(1);
             }
         }
 
@@ -209,6 +219,25 @@ final class Coverage implements AddsOutput, HandlesArguments, Terminable
         return [['', ...$owned], $forwarded];
     }
 
+    /**
+     * @param  array<int, string>  $arguments
+     */
+    private function findPhpReportTarget(array $arguments): ?string
+    {
+        $target = '';
+
+        foreach ($arguments as $index => $argument) {
+            if (str_starts_with($argument, '--coverage-php=')) {
+                $target = substr($argument, strlen('--coverage-php='));
+            } elseif ($argument === '--coverage-php') {
+                $target = $arguments[$index + 1] ?? '';
+                $target = str_starts_with($target, '-') ? '' : $target;
+            }
+        }
+
+        return $target === '' ? null : $target;
+    }
+
     public function addOutput(int $exitCode): int
     {
         if (Parallel::isWorker()) {
@@ -230,7 +259,7 @@ final class Coverage implements AddsOutput, HandlesArguments, Terminable
                 exit(1);
             }
 
-            $coverage = SupportCoverage::report($this->output, $this->compact, $this->showOnlyCovered);
+            $coverage = SupportCoverage::report($this->output, $this->reportPath ?? SupportCoverage::getPath(), $this->compact, $this->showOnlyCovered);
             $exitCode = $this->applyThresholds($coverage);
 
             $this->output->writeln(['']);
