@@ -364,7 +364,7 @@ describe('Laravel boot files', function (): void {
     });
 
     it('does not treat the framework cache as a boot file', function (): void {
-        $this->watchPatterns->add(['bootstrap/**' => 'tests']);
+        new ReflectionProperty(WatchPatterns::class, 'defaultPatterns')->setValue($this->watchPatterns, ['bootstrap/**' => ['tests']]);
 
         expect($this->graph->affected(['bootstrap/cache/config.php']))->toBe(['tests/Feature/FirstInWorkerTest.php']);
     });
@@ -373,6 +373,34 @@ describe('Laravel boot files', function (): void {
         expect(new Laravel()->defaults('/project', 'tests'))
             ->toHaveKey('config/**/*.php', ['tests'])
             ->toHaveKey('bootstrap/*.php', ['tests']);
+    });
+});
+
+describe('custom watch patterns', function (): void {
+    beforeEach(function (): void {
+        $this->watchPatterns = new WatchPatterns;
+        Container::getInstance()->add(WatchPatterns::class, $this->watchPatterns);
+
+        $this->graph = new Graph(sys_get_temp_dir());
+        $this->graph->link('tests/Unit/ScriptContentsTest.php', 'bin/deploy');
+        $this->graph->link('tests/Feature/DeployTest.php', 'app/Deploy.php');
+    });
+
+    afterEach(function (): void {
+        Container::getInstance()->add(WatchPatterns::class, new WatchPatterns);
+    });
+
+    it('applies to a file the graph links to another test', function (): void {
+        $this->watchPatterns->add(['bin/**' => 'tests/Feature/DeployTest.php']);
+
+        expect($this->graph->affected(['bin/deploy']))
+            ->toEqualCanonicalizing(['tests/Unit/ScriptContentsTest.php', 'tests/Feature/DeployTest.php']);
+    });
+
+    it('leaves the default patterns to files the graph does not know', function (): void {
+        new ReflectionProperty(WatchPatterns::class, 'defaultPatterns')->setValue($this->watchPatterns, ['bin/**' => ['tests/Feature']]);
+
+        expect($this->graph->affected(['bin/deploy']))->toBe(['tests/Unit/ScriptContentsTest.php']);
     });
 });
 
