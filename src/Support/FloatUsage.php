@@ -7,6 +7,7 @@ namespace Pest\Support;
 use Pest\Arch\Factories\ObjectDescriptionFactory;
 use PhpToken;
 use PHPUnit\Architecture\Elements\ObjectDescription;
+use ReflectionClass;
 
 /**
  * @internal
@@ -31,6 +32,10 @@ final class FloatUsage
 
     private const array NAME_TOKENS = [T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED];
 
+    private const array CLASS_LIKE_KEYWORDS = [T_CLASS, T_INTERFACE, T_TRAIT, T_ENUM];
+
+    private const array CLASS_MODIFIERS = [T_FINAL, T_ABSTRACT, T_READONLY];
+
     /**
      * @return list<int>
      */
@@ -38,22 +43,16 @@ final class FloatUsage
     {
         $contents = (string) file_get_contents($object->path);
         $tokens = self::tokens($contents);
-        $lines = self::linesIn($tokens, $contents);
+        $uses = self::uses($tokens, $contents);
+        $span = isset($object->reflectionClass) ? self::declarationSpan($tokens, $object->reflectionClass) : null;
 
-        if (! isset($object->reflectionClass)) {
-            return $lines;
+        if ($span === null) {
+            return array_values($uses);
         }
 
-        $start = $object->reflectionClass->getStartLine();
-        $end = $object->reflectionClass->getEndLine();
+        [$start, $end] = $span;
 
-        if ($start === false || $end === false) {
-            return $lines;
-        }
-
-        $start = self::declarationStart($tokens, $start);
-
-        return array_values(array_filter($lines, fn (int $line): bool => $line >= $start && $line <= $end));
+        return array_values(array_filter($uses, fn (int $index): bool => $index >= $start && $index <= $end, ARRAY_FILTER_USE_KEY));
     }
 
     public static function firstLineOf(string $path): int
@@ -70,7 +69,7 @@ final class FloatUsage
     {
         $contents = (string) file_get_contents($path);
 
-        return self::linesIn(self::tokens($contents), $contents);
+        return array_values(self::uses(self::tokens($contents), $contents));
     }
 
     /**
@@ -86,44 +85,95 @@ final class FloatUsage
 
     /**
      * @param  list<PhpToken>  $tokens
-     * @return list<int>
+     * @return array<int, int>
      */
-    private static function linesIn(array $tokens, string $contents): array
+    private static function uses(array $tokens, string $contents): array
     {
-        $imports = self::functionImports($tokens);
         $sourceLines = explode("\n", $contents);
         $namespace = '';
-        $lines = [];
+        $imports = [];
+        $uses = [];
 
         foreach ($tokens as $index => $token) {
             if ($token->is(T_NAMESPACE)) {
                 $namespace = self::declaredNamespace($tokens, $index);
+                $imports = [];
+            }
+
+            if ($token->is(T_USE)) {
+                $imports = array_replace($imports, self::functionImports($tokens, $index));
             }
 
             if (self::usesFloat($tokens, $index, $imports, $namespace) && ! self::isSuppressed($sourceLines, $token->line)) {
-                $lines[] = $token->line;
+                $uses[$index] = $token->line;
             }
         }
 
-        return $lines;
+        return $uses;
+    }
+
+    /**
+     * @param  list<PhpToken>  $tokens
+     * @param  ReflectionClass<object>  $class
+     * @return array{int, int}|null
+     */
+    private static function declarationSpan(array $tokens, ReflectionClass $class): ?array
+    {
+        $line = $class->getStartLine();
+
+        foreach ($tokens as $index => $token) {
+            if ($line === false || $token->line < $line || ! $token->is(self::CLASS_LIKE_KEYWORDS)) {
+                continue;
+            }
+
+            if (strcasecmp(($tokens[$index + 1] ?? null)->text ?? '', $class->getShortName()) !== 0) {
+                continue;
+            }
+
+            $end = self::closingBrace($tokens, $index);
+
+            return $end === null ? null : [self::declarationStart($tokens, $index), $end];
+        }
+
+        return null;
     }
 
     /**
      * @param  list<PhpToken>  $tokens
      */
-    private static function declarationStart(array $tokens, int $line): int
+    private static function declarationStart(array $tokens, int $keyword): int
     {
-        $first = array_key_first(array_filter($tokens, fn (PhpToken $token): bool => $token->line >= $line));
+        $first = $keyword;
 
-        if ($first === null) {
-            return $line;
+        while (true) {
+            $previous = $tokens[$first - 1] ?? null;
+
+            if ($previous?->is(self::CLASS_MODIFIERS) === true) {
+                $first--;
+            } elseif ($previous?->text === ']' && ($opening = self::attributeOpening($tokens, $first - 1)) !== null) {
+                $first = $opening;
+            } else {
+                return $first;
+            }
+        }
+    }
+
+    /**
+     * @param  list<PhpToken>  $tokens
+     */
+    private static function closingBrace(array $tokens, int $from): ?int
+    {
+        $depth = 0;
+
+        for ($cursor = $from; isset($tokens[$cursor]); $cursor++) {
+            if ($tokens[$cursor]->text === '{' || $tokens[$cursor]->is([T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES])) {
+                $depth++;
+            } elseif ($tokens[$cursor]->text === '}' && --$depth === 0) {
+                return $cursor;
+            }
         }
 
-        while (($tokens[$first - 1] ?? null)?->text === ']' && ($opening = self::attributeOpening($tokens, $first - 1)) !== null) {
-            $first = $opening;
-        }
-
-        return $tokens[$first]->line;
+        return null;
     }
 
     /**
@@ -352,57 +402,54 @@ final class FloatUsage
      * @param  list<PhpToken>  $tokens
      * @return array<string, string>
      */
-    private static function functionImports(array $tokens): array
+    private static function functionImports(array $tokens, int $index): array
     {
         $imports = [];
+        $statement = $tokens[$index + 1] ?? null;
 
-        foreach ($tokens as $index => $token) {
-            $statement = $tokens[$index + 1] ?? null;
+        if (! $statement instanceof PhpToken || $statement->text === '(') {
+            return [];
+        }
 
-            if (! $token->is(T_USE) || ! $statement instanceof PhpToken || $statement->text === '(') {
+        $statementKind = $statement->is([T_FUNCTION, T_CONST]) ? $statement->id : T_USE;
+        $kind = $statementKind;
+        $prefix = '';
+
+        for ($cursor = $index + 1; isset($tokens[$cursor]) && $tokens[$cursor]->text !== ';'; $cursor++) {
+            $name = $tokens[$cursor];
+
+            if ($name->is([T_FUNCTION, T_CONST])) {
+                $kind = $name->id;
+
                 continue;
             }
 
-            $statementKind = $statement->is([T_FUNCTION, T_CONST]) ? $statement->id : T_USE;
-            $kind = $statementKind;
-            $prefix = '';
+            if ($name->text === ',') {
+                $kind = $statementKind;
 
-            for ($cursor = $index + 1; isset($tokens[$cursor]) && $tokens[$cursor]->text !== ';'; $cursor++) {
-                $name = $tokens[$cursor];
+                continue;
+            }
 
-                if ($name->is([T_FUNCTION, T_CONST])) {
-                    $kind = $name->id;
+            if (! $name->is(self::NAME_TOKENS)) {
+                continue;
+            }
 
-                    continue;
-                }
+            if (($tokens[$cursor + 1] ?? null)?->is(T_NS_SEPARATOR) === true) {
+                $prefix = $name->text.'\\';
 
-                if ($name->text === ',') {
-                    $kind = $statementKind;
+                continue;
+            }
 
-                    continue;
-                }
+            $imported = strtolower(ltrim($prefix.$name->text, '\\'));
+            $alias = ($tokens[$cursor + 1] ?? null)?->is(T_AS) === true ? $tokens[$cursor + 2] ?? null : null;
 
-                if (! $name->is(self::NAME_TOKENS)) {
-                    continue;
-                }
+            if ($alias instanceof PhpToken) {
+                $cursor += 2;
+            }
 
-                if (($tokens[$cursor + 1] ?? null)?->is(T_NS_SEPARATOR) === true) {
-                    $prefix = $name->text.'\\';
-
-                    continue;
-                }
-
-                $imported = strtolower(ltrim($prefix.$name->text, '\\'));
-                $alias = ($tokens[$cursor + 1] ?? null)?->is(T_AS) === true ? $tokens[$cursor + 2] ?? null : null;
-
-                if ($alias instanceof PhpToken) {
-                    $cursor += 2;
-                }
-
-                if ($kind === T_FUNCTION) {
-                    $local = $alias instanceof PhpToken ? $alias->text : substr((string) strrchr('\\'.$imported, '\\'), 1);
-                    $imports[strtolower($local)] = $imported;
-                }
+            if ($kind === T_FUNCTION) {
+                $local = $alias instanceof PhpToken ? $alias->text : substr((string) strrchr('\\'.$imported, '\\'), 1);
+                $imports[strtolower($local)] = $imported;
             }
         }
 

@@ -173,3 +173,39 @@ it('reads a function import inside a mixed group import', function (): void {
 
     expect(floatUsageLines($source))->toBe([7]);
 });
+
+it('keeps a function import inside the namespace block that declares it', function (): void {
+    $source = <<<'PHP'
+        <?php
+
+        namespace First {
+            return floatval('1');
+        }
+
+        namespace Second {
+            use function Vendor\floatval;
+
+            return floatval('1');
+        }
+        PHP;
+
+    expect(floatUsageLines($source))->toBe([4]);
+});
+
+it('drops the function imports of a namespace at the next namespace', function (): void {
+    $source = <<<'PHP'
+        <?php
+
+        namespace First;
+
+        use function Vendor\floatval;
+
+        return floatval('1');
+
+        namespace Second;
+
+        return floatval('1');
+        PHP;
+
+    expect(floatUsageLines($source))->toBe([11]);
+});

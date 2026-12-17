@@ -1,6 +1,7 @@
 <?php
 
 use Pest\Arch\Exceptions\ArchExpectationFailedException;
+use Tests\Fixtures\Arch\ToUseFloat\ClassesOnOneLine;
 use Tests\Fixtures\Arch\ToUseFloat\FloatAfterSuppressed;
 use Tests\Fixtures\Arch\ToUseFloat\FloatAlias;
 use Tests\Fixtures\Arch\ToUseFloat\FloatCast;
@@ -56,6 +57,15 @@ test('a class passes when only a later class of its file uses float', function (
 test('a class fails the positive expectation when only a later class of its file uses float')
     ->throws(ArchExpectationFailedException::class, 'to use float.')
     ->expect(FloatInSecondClass::class)
+    ->toUseFloat();
+
+test('a class passes when only a later class on its line uses float', function (): void {
+    expect(ClassesOnOneLine::class)->not->toUseFloat();
+});
+
+test('a class fails the positive expectation when only a later class on its line uses float')
+    ->throws(ArchExpectationFailedException::class, 'to use float.')
+    ->expect(ClassesOnOneLine::class)
     ->toUseFloat();
 
 test('a class that calls a function of its own namespace with a conversion name passes', function (string $class): void {

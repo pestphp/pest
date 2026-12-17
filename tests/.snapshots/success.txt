@@ -1233,6 +1233,8 @@
   ✓ a class that uses float fails on the line of the first use with dataset "attribute of the class"
   ✓ a class passes when only a later class of its file uses float
   ✓ a class fails the positive expectation when only a later class of its file uses float
+  ✓ a class passes when only a later class on its line uses float
+  ✓ a class fails the positive expectation when only a later class on its line uses float
   ✓ a class that calls a function of its own namespace with a conversion name passes with dataset "declared in the namespace"
   ✓ a class that calls a function of its own namespace with a conversion name passes with dataset "imported from a namespace"
   ✓ a class with only suppressed uses passes
@@ -2754,6 +2756,8 @@
   ✓ it finds a conversion function that a global import names
   ✓ it ignores a qualified call to a namespaced function with a conversion name
   ✓ it reads a function import inside a mixed group import
+  ✓ it keeps a function import inside the namespace block that declares it
+  ✓ it drops the function imports of a namespace at the next namespace
 
    PASS  Tests\Unit\Support\Git
   ✓ it raises a timed out command instead of answering with ('result')
@@ -3049,4 +3053,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 48 skipped, 2291 passed (4953 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 48 skipped, 2295 passed (4959 assertions)
