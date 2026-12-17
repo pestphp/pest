@@ -657,6 +657,7 @@ final class Graph
         array &$affectedSet,
     ): void {
         $watchedPaths = $unparseableMigrations;
+        $linkedPaths = [];
 
         foreach ($nonMigrationPaths as $rel) {
             if (isset($preciselyHandledPages[$rel])) {
@@ -670,13 +671,18 @@ final class Graph
             }
             if (! isset($this->fileIds[$rel]) || $this->isFrameworkBootPath($rel)) {
                 $watchedPaths[] = $rel;
+            } else {
+                $linkedPaths[] = $rel;
             }
         }
 
         /** @var WatchPatterns $watchPatterns */
         $watchPatterns = Container::getInstance()->get(WatchPatterns::class);
 
-        $dirs = $watchPatterns->matchedDirectories($this->projectRoot, $watchedPaths);
+        $dirs = [
+            ...$watchPatterns->matchedDirectories($this->projectRoot, $watchedPaths),
+            ...$watchPatterns->matchedCustomDirectories($linkedPaths),
+        ];
         $allTestFiles = array_keys($this->edges);
 
         foreach ($watchPatterns->testsUnderDirectories($dirs, $allTestFiles) as $testFile) {
