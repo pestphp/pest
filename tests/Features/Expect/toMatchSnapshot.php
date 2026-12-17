@@ -97,6 +97,9 @@ test('pass with `toArray`', function (): void {
     {
         public function __construct(protected string $snapshotable) {}
 
+        /**
+         * @return array<string, string>
+         */
         public function toArray(): array
         {
             return [
