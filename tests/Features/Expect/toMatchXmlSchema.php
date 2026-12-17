@@ -124,6 +124,55 @@ test('the validation leaves no error in the queue when libxml does not queue err
     }
 });
 
+test('a document that fails the validation without a libxml error fails', function (): void {
+    $document = new class extends DOMDocument
+    {
+        public function schemaValidate(string $filename, int $flags = 0): bool
+        {
+            return false;
+        }
+    };
+    $document->loadXML(invoiceXml());
+
+    try {
+        expect($document)->toMatchXmlSchema(fixture('XmlSchema/invoice.xsd'));
+    } catch (ExpectationFailedException $exception) {
+        expect($exception->getComparisonFailure()?->getActual())->toBe(['The validation failed, and libxml gave no reason.']);
+
+        return;
+    }
+
+    $this->fail('The document matched the schema.');
+});
+
+test('not passes for a document that fails the validation without a libxml error', function (): void {
+    $document = new class extends DOMDocument
+    {
+        public function schemaValidate(string $filename, int $flags = 0): bool
+        {
+            return false;
+        }
+    };
+    $document->loadXML(invoiceXml());
+
+    expect($document)->not->toMatchXmlSchema(fixture('XmlSchema/invoice.xsd'));
+});
+
+test('a document that passes the validation passes even when libxml queued an error', function (): void {
+    $document = new class extends DOMDocument
+    {
+        public function schemaValidate(string $filename, int $flags = 0): bool
+        {
+            (new DOMDocument)->loadXML('<Unclosed>');
+
+            return true;
+        }
+    };
+    $document->loadXML(invoiceXml());
+
+    expect($document)->toMatchXmlSchema(fixture('XmlSchema/invoice.xsd'));
+});
+
 test('a schema that is not valid is refused', function (): void {
     expect(invoiceXml())->toMatchXmlSchema(fixture('XmlSchema/broken.xsd'));
 })->throws(InvalidArgumentException::class, 'is not valid:');

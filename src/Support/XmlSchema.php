@@ -13,6 +13,8 @@ use Pest\Exceptions\InvalidArgumentException;
  */
 final class XmlSchema
 {
+    private const string FAILURE_WITHOUT_A_REASON = 'The validation failed, and libxml gave no reason.';
+
     /**
      * @return list<string>
      */
@@ -38,7 +40,7 @@ final class XmlSchema
                 return self::loadingErrors($queuedErrors);
             }
 
-            $schemaIsValid = self::validate($document, $schemaPath);
+            ['schemaIsValid' => $schemaIsValid, 'matches' => $matches] = self::validate($document, $schemaPath);
             $errors = self::errorsSince($queuedErrors);
 
             self::ensureEachImportIsLocal($loader, $schema, $schemaPath);
@@ -47,7 +49,11 @@ final class XmlSchema
                 throw new InvalidArgumentException(sprintf("The schema [%s] is not valid:\n%s", $schema, implode("\n", $errors)));
             }
 
-            return $errors;
+            return match (true) {
+                $matches => [],
+                $errors === [] => [self::FAILURE_WITHOUT_A_REASON],
+                default => $errors,
+            };
         } finally {
             libxml_set_external_entity_loader($previousLoader);
             libxml_use_internal_errors($usedInternalErrors);
@@ -65,7 +71,10 @@ final class XmlSchema
         return $xml !== '' && $document->loadXML($xml, LIBXML_NONET) ? $document : null;
     }
 
-    private static function validate(DOMDocument $document, string $schemaPath): bool
+    /**
+     * @return array{schemaIsValid: bool, matches: bool}
+     */
+    private static function validate(DOMDocument $document, string $schemaPath): array
     {
         $schemaIsValid = true;
 
@@ -78,12 +87,12 @@ final class XmlSchema
         }, E_WARNING);
 
         try {
-            $document->schemaValidate($schemaPath, LIBXML_NONET);
+            $matches = $document->schemaValidate($schemaPath, LIBXML_NONET);
         } finally {
             restore_error_handler();
         }
 
-        return $schemaIsValid;
+        return ['schemaIsValid' => $schemaIsValid, 'matches' => $matches];
     }
 
     private static function ensureEachImportIsLocal(LocalSchemaLoader $loader, string $schema, string $schemaPath): void

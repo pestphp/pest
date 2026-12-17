@@ -1207,6 +1207,9 @@
   ✓ a nested import resolves from the directory of the schema that declares it with dataset "three decimal places"
   ✓ the errors that libxml queued before the validation stay in its queue
   ✓ the validation leaves no error in the queue when libxml does not queue errors
+  ✓ a document that fails the validation without a libxml error fails
+  ✓ not passes for a document that fails the validation without a libxml error
+  ✓ a document that passes the validation passes even when libxml queued an error
   ✓ a schema that is not valid is refused
   ✓ a schema that does not exist is refused
   ✓ a value that is not xml is refused
@@ -3026,4 +3029,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 48 skipped, 2270 passed (4924 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 48 skipped, 2273 passed (4928 assertions)
