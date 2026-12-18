@@ -105,6 +105,54 @@ function tiaUnverifiableFrom(string $workingDirectory, string $projectRoot, arra
     }
 }
 
+function tiaExternalRelativePath(string $from, string $to): string
+{
+    $from = explode('/', trim(str_replace(DIRECTORY_SEPARATOR, '/', (string) realpath($from)), '/'));
+    $to = explode('/', trim(str_replace(DIRECTORY_SEPARATOR, '/', (string) realpath($to)), '/'));
+
+    while ($from !== [] && $to !== [] && $from[0] === $to[0]) {
+        array_shift($from);
+        array_shift($to);
+    }
+
+    return implode('/', [...array_fill(0, count($from), '..'), ...$to]);
+}
+
+/**
+ * @param  array<string, mixed>  $manifest
+ * @return array{root: string, project: string, package: string, packagePath: string, git: GitRepo}
+ */
+function tiaExternalRepositoryWithPackage(array $manifest = []): array
+{
+    $repository = tiaExternalRepository();
+    $package = $repository['root'].'-package';
+
+    mkdir($package.'/src', 0755, true);
+    file_put_contents($package.'/src/Shared.php', "<?php\n\$shared = 1;\n");
+    file_put_contents($package.'/bootstrap.php', "<?php\n\$booted = 1;\n");
+    tiaExternalRoots($package);
+
+    $git = new GitRepo($package);
+    $git->init('master');
+
+    $relative = tiaExternalRelativePath($repository['project'], $package);
+
+    $manifest += [
+        'repositories' => [['type' => 'path', 'url' => $relative]],
+        'autoload' => ['psr-4' => ['Shared\\' => $relative.'/src']],
+    ];
+
+    file_put_contents($repository['project'].'/composer.json', (string) json_encode($manifest, JSON_PRETTY_PRINT));
+    ExternalSources::flush();
+
+    return [
+        ...$repository,
+        'package' => str_replace(DIRECTORY_SEPARATOR, '/', (string) realpath($package)),
+        'packagePath' => $package,
+        'git' => $git,
+    ];
+}
+
 beforeEach(function (): void {
     putenv('COMPOSER');
     ExternalSources::flush();
@@ -1240,4 +1288,72 @@ it('reads a leading double slash as the root outside Windows', function (): void
     $lexicalPath = new ReflectionMethod(ExternalSources::class, 'lexicalPath');
 
     expect($lexicalPath->invoke(null, '/usr/local/backend', '//usr/local/missing/src'))->toBe('/usr/local/missing/src');
+})->skipOnWindows();
+
+it('reads a declared root inside another git repository as an external repository', function (): void {
+    $repository = tiaExternalRepositoryWithPackage();
+    $head = $repository['git']->sha();
+
+    expect(ExternalSources::rootsFor($repository['project']))->toBeEmpty()
+        ->and(ExternalSources::unverifiable($repository['project']))->toBeEmpty()
+        ->and(ExternalSources::externalRepositories($repository['project']))->toBe([
+            ['root' => $repository['package'], 'repository' => $repository['package'], 'head' => $head, 'dirty' => false],
+            ['root' => $repository['package'].'/src', 'repository' => $repository['package'], 'head' => $head, 'dirty' => false],
+        ]);
+})->skipOnWindows();
+
+it('reads a declared file inside another git repository as an external repository', function (): void {
+    $repository = tiaExternalRepositoryWithPackage(['repositories' => [], 'autoload' => []]);
+    $head = $repository['git']->sha();
+    $bootstrap = $repository['package'].'/bootstrap.php';
+
+    expect(ExternalSources::externalRepositories($repository['project'], ['--bootstrap', $bootstrap]))->toBe([
+        ['root' => $bootstrap, 'repository' => $repository['package'], 'head' => $head, 'dirty' => false],
+    ]);
+})->skipOnWindows();
+
+it('reads the head and the dirty state of another git repository', function (): void {
+    $repository = tiaExternalRepositoryWithPackage();
+
+    file_put_contents($repository['packagePath'].'/src/Shared.php', "<?php\n\$shared = 2;\n");
+
+    expect(array_column(ExternalSources::externalRepositories($repository['project']), 'dirty'))->toBe([true, true]);
+
+    $repository['git']->commit('change the shared package');
+
+    $committed = ExternalSources::externalRepositories($repository['project']);
+
+    expect(array_column($committed, 'head'))->toBe([$repository['git']->sha(), $repository['git']->sha()])
+        ->and(array_column($committed, 'dirty'))->toBe([false, false]);
+})->skipOnWindows();
+
+it('ignores uncommitted changes outside the declared roots of another git repository', function (): void {
+    $repository = tiaExternalRepositoryWithPackage(['repositories' => []]);
+
+    file_put_contents($repository['packagePath'].'/README.md', "readme\n");
+
+    expect(ExternalSources::externalRepositories($repository['project']))->toBe([
+        ['root' => $repository['package'].'/src', 'repository' => $repository['package'], 'head' => $repository['git']->sha(), 'dirty' => false],
+    ]);
+})->skipOnWindows();
+
+it('keeps a declared root in a repository without commits unverifiable', function (): void {
+    $repository = tiaExternalRepository();
+    $package = $repository['root'].'-package';
+
+    mkdir($package.'/src', 0755, true);
+    file_put_contents($package.'/src/Shared.php', "<?php\n");
+    tiaExternalRoots($package);
+
+    new GitRepo($package)->run(['init', '--quiet']);
+
+    file_put_contents($repository['project'].'/composer.json', (string) json_encode([
+        'autoload' => ['psr-4' => ['Shared\\' => tiaExternalRelativePath($repository['project'], $package).'/src']],
+    ]));
+    ExternalSources::flush();
+
+    expect(ExternalSources::externalRepositories($repository['project']))->toBeEmpty()
+        ->and(ExternalSources::unverifiable($repository['project']))->toBe([
+            str_replace(DIRECTORY_SEPARATOR, '/', (string) realpath($package)).'/src',
+        ]);
 })->skipOnWindows();

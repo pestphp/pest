@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Pest\Plugins\Tia;
 
 use Composer\Autoload\ClassLoader;
+use Pest\Exceptions\GitTimedOut;
 use Pest\Plugins\Configuration;
 use Pest\Support\Arr;
 use Pest\Support\ComposerProject;
 use Pest\Support\Git;
 use SimpleXMLElement;
+use Symfony\Component\Process\Exception\ExceptionInterface as ProcessException;
 use Throwable;
 
 /**
@@ -40,7 +42,7 @@ final class ExternalSources
     private const string NO_CONFIGURATION_FLAG = '--no-configuration';
 
     /**
-     * @var array<string, array{roots: array<int, string>, ignored: array<int, string>, unverifiable: array<int, string>}>
+     * @var array<string, array{roots: array<int, string>, ignored: array<int, string>, unverifiable: array<int, string>, repositories: array<string, string>}>
      */
     private static array $cache = [];
 
@@ -62,6 +64,53 @@ final class ExternalSources
     public static function unverifiable(string $projectRoot, array $arguments = []): array
     {
         return self::resolved($projectRoot, $arguments)['unverifiable'];
+    }
+
+    /**
+     * @param  array<int, string>  $arguments
+     * @return list<array{root: string, repository: string, head: string, dirty: bool}>
+     */
+    public static function externalRepositories(string $projectRoot, array $arguments = []): array
+    {
+        $repositories = self::resolved($projectRoot, $arguments)['repositories'];
+
+        if ($repositories === []) {
+            return [];
+        }
+
+        $states = [];
+
+        foreach ($repositories as $root => $repository) {
+            try {
+                $git = new Git($repository, 60.0);
+                $head = $git->output(['rev-parse', '--verify', '--quiet', 'HEAD']);
+
+                if ($head === null) {
+                    $states[] = ['root' => $root, 'repository' => $repository, 'head' => '', 'dirty' => true];
+
+                    continue;
+                }
+
+                $pathspec = $root === $repository
+                    ? '.'
+                    : ':(literal)'.substr($root, strlen($repository) + 1);
+
+                $status = $git->result(['status', '--porcelain', '--untracked-files=normal', '--', $pathspec]);
+            } catch (ProcessException|GitTimedOut) {
+                $states[] = ['root' => $root, 'repository' => $repository, 'head' => '', 'dirty' => true];
+
+                continue;
+            }
+
+            $states[] = [
+                'root' => $root,
+                'repository' => $repository,
+                'head' => $head,
+                'dirty' => $status['exitCode'] !== 0 || trim($status['output']) !== '',
+            ];
+        }
+
+        return $states;
     }
 
     /**
@@ -208,7 +257,7 @@ final class ExternalSources
 
     /**
      * @param  array<int, string>  $arguments
-     * @return array{roots: array<int, string>, ignored: array<int, string>, unverifiable: array<int, string>}
+     * @return array{roots: array<int, string>, ignored: array<int, string>, unverifiable: array<int, string>, repositories: array<string, string>}
      */
     private static function resolved(string $projectRoot, array $arguments): array
     {
@@ -332,7 +381,7 @@ final class ExternalSources
     /**
      * @param  array<int, array{0: string, 1: string, 2: bool}>  $configurations
      * @param  array<int, string>  $arguments
-     * @return array{roots: array<int, string>, ignored: array<int, string>, unverifiable: array<int, string>}
+     * @return array{roots: array<int, string>, ignored: array<int, string>, unverifiable: array<int, string>, repositories: array<string, string>}
      */
     private static function resolve(string $projectRoot, array $configurations, array $arguments): array
     {
@@ -341,11 +390,12 @@ final class ExternalSources
         $project = self::realpath($projectRoot);
 
         if ($repositoryRoot === null || $project === null) {
-            return ['roots' => [], 'ignored' => [], 'unverifiable' => []];
+            return ['roots' => [], 'ignored' => [], 'unverifiable' => [], 'repositories' => []];
         }
 
         $roots = [];
         $unverifiable = [];
+        $repositories = [];
 
         foreach (self::declarations($projectRoot, $configurations, $arguments) as [$resolved, $isDirectory]) {
             if ($resolved === $project || str_starts_with($resolved, $project.'/')) {
@@ -357,7 +407,15 @@ final class ExternalSources
             } elseif (str_starts_with($resolved, $repositoryRoot.'/')) {
                 $relative = substr($resolved, strlen($repositoryRoot) + 1);
             } else {
-                $unverifiable[$resolved] = true;
+                $repository = self::externalRepositoryOf($resolved);
+
+                if ($repository === null) {
+                    $unverifiable[$resolved] = true;
+
+                    continue;
+                }
+
+                $repositories[$resolved] = $repository;
 
                 continue;
             }
@@ -388,8 +446,30 @@ final class ExternalSources
         sort($roots);
         sort($ignoredRoots);
         sort($unverifiable);
+        ksort($repositories);
 
-        return ['roots' => $roots, 'ignored' => $ignoredRoots, 'unverifiable' => $unverifiable];
+        return ['roots' => $roots, 'ignored' => $ignoredRoots, 'unverifiable' => $unverifiable, 'repositories' => $repositories];
+    }
+
+    private static function externalRepositoryOf(string $path): ?string
+    {
+        if (! file_exists($path)) {
+            return null;
+        }
+
+        $directory = is_dir($path) ? $path : dirname($path);
+
+        try {
+            $repository = new Git($directory)->repositoryRoot();
+
+            if ($repository === null || $repository === '' || ! new Git($repository)->hasCommits()) {
+                return null;
+            }
+        } catch (ProcessException|GitTimedOut) {
+            return null;
+        }
+
+        return self::realpath($repository) ?? $repository;
     }
 
     /**

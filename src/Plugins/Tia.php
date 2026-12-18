@@ -204,6 +204,16 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
      */
     private array $ignoredInputsChangedDuringRun = [];
 
+    /**
+     * @var list<array{root: string, repository: string, head: string, dirty: bool}>|null
+     */
+    private ?array $externalRepositoriesAtStart = null;
+
+    /**
+     * @var array<int, string>
+     */
+    private array $externalRepositoriesChanged = [];
+
     private bool $piggybackCoverage = false;
 
     private bool $recordingActive = false;
@@ -967,6 +977,11 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
         $this->startFingerprint = $fingerprint;
         $this->startSha = new ChangedFiles($projectRoot)->currentSha();
         $this->ignoredInputsAtStart = $this->ignoredInputHashes($projectRoot);
+        $this->externalRepositoriesAtStart = ExternalSources::externalRepositories($projectRoot, $this->originalArguments);
+
+        if ($this->holdsDirtyExternalRepositories($projectRoot)) {
+            return $arguments;
+        }
 
         if ($forceRebuild && $this->canRebuildGraph()) {
             $this->purgeState();
@@ -1118,14 +1133,80 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
         return true;
     }
 
+    private function holdsDirtyExternalRepositories(string $projectRoot): bool
+    {
+        $repositories = [];
+
+        foreach (ExternalSources::externalRepositories($projectRoot, $this->originalArguments) as $repository) {
+            if ($repository['dirty']) {
+                $repositories[$repository['repository']] = true;
+            }
+        }
+
+        if ($repositories === []) {
+            return false;
+        }
+
+        $repositories = array_keys($repositories);
+        $this->writesSuppressed = true;
+
+        $this->renderBadge('WARN', sprintf(
+            'Detected uncommitted changes in %d %s this project loads from outside its repository.',
+            count($repositories),
+            count($repositories) === 1 ? 'repository' : 'repositories',
+        ));
+
+        foreach (array_slice($repositories, 0, $this->output->isVerbose() ? count($repositories) : 5) as $repository) {
+            $this->output->writeln(sprintf('  <fg=gray>%s</>', $repository));
+        }
+
+        $this->renderChild($this->runningScope().', and recording nothing — git stops reporting such an edit once it is undone.');
+        $this->renderChild('Commit what you changed there to let a run leave a baseline behind.');
+
+        return true;
+    }
+
     private function externalSourcesChangedDuringRun(string $projectRoot): bool
     {
         $this->dirtyExternalSourcesResolved = false;
         $this->ignoredInputsChangedDuringRun = $this->ignoredInputsAtStart === null
             ? []
             : new ChangedFiles($projectRoot)->changedExternalInputs($this->ignoredInputsAtStart, $this->ignoredInputHashes($projectRoot));
+        $this->externalRepositoriesChanged = $this->externalRepositoriesChangedDuringRun($projectRoot);
 
-        return $this->dirtyExternalSources($projectRoot) !== [] || $this->ignoredInputsChangedDuringRun !== [];
+        return $this->dirtyExternalSources($projectRoot) !== []
+            || $this->ignoredInputsChangedDuringRun !== []
+            || $this->externalRepositoriesChanged !== [];
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function externalRepositoriesChangedDuringRun(string $projectRoot): array
+    {
+        if ($this->externalRepositoriesAtStart === null) {
+            return [];
+        }
+
+        $start = [];
+        foreach ($this->externalRepositoriesAtStart as $repository) {
+            $start[$repository['root']] = $repository;
+        }
+
+        $current = [];
+        foreach (ExternalSources::externalRepositories($projectRoot, $this->originalArguments) as $repository) {
+            $current[$repository['root']] = $repository;
+        }
+
+        $changed = [];
+
+        foreach (array_keys($start + $current) as $root) {
+            if (($start[$root] ?? null) !== ($current[$root] ?? null)) {
+                $changed[] = (string) $root;
+            }
+        }
+
+        return $changed;
     }
 
     /**
@@ -1150,7 +1231,15 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
             $this->renderChild('These files changed during the run, or git stopped ignoring them. Keep what the run writes out of the paths this project loads to let TIA record again.');
         }
 
-        if ($this->ignoredInputsChangedDuringRun === [] || $this->dirtyExternalSources !== []) {
+        if ($this->externalRepositoriesChanged !== []) {
+            foreach (array_slice($this->externalRepositoriesChanged, 0, $this->output->isVerbose() ? count($this->externalRepositoriesChanged) : 5) as $root) {
+                $this->output->writeln(sprintf('  <fg=gray>%s</>', $root));
+            }
+
+            $this->renderChild('The commits or working trees these repositories outside the project point at changed during the run. Commit or restore them to let TIA record again.');
+        }
+
+        if (($this->ignoredInputsChangedDuringRun === [] && $this->externalRepositoriesChanged === []) || $this->dirtyExternalSources !== []) {
             $this->renderChild('Re-run --tia after your edits settle to record a fresh dependency graph.');
         }
     }
@@ -2744,6 +2833,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
             'pest_method_factory' => 'Pest internals',
             'project_prefix' => 'project location in the repository',
             'external_roots' => 'the roots this project loads from outside itself',
+            'external_repositories' => 'the external repositories this project loads from',
             'include_path' => 'the include path',
         ];
 

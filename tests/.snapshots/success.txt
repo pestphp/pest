@@ -2268,6 +2268,11 @@
   - it keeps the current drive when it resolves a missing path from the root of that drive → Paths from the root of the current drive exist only on Windows.
   - it keeps the network share when it resolves a missing directory against a UNC base → UNC paths exist only on Windows.
   ✓ it reads a leading double slash as the root outside Windows
+  ✓ it reads a declared root inside another git repository as an external repository
+  ✓ it reads a declared file inside another git repository as an external repository
+  ✓ it reads the head and the dirty state of another git repository
+  ✓ it ignores uncommitted changes outside the declared roots of another git repository
+  ✓ it keeps a declared root in a repository without commits unverifiable
 
    PASS  Tests\Unit\Plugins\Tia\FileState
   ✓ keysWithPrefix() → it lists keys matching the prefix
@@ -2282,6 +2287,7 @@
   ✓ compute() → it tells a relative include path from the absolute path it names
   ✓ compute() → it stores an include path whose name is not utf-8 as text json can encode
   ✓ compute() → it changes when the order of the include path changes and not when its spelling does
+  ✓ compute() → it fingerprints the head and dirty state of another git repository
 
    PASS  Tests\Unit\Plugins\Tia\Graph
   ✓ shouldRerunStatus() → it re-runs failures and errors, replays successes
@@ -3004,4 +3010,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 48 skipped, 2250 passed (4886 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 48 skipped, 2256 passed (4902 assertions)
