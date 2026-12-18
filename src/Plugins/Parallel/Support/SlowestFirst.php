@@ -49,6 +49,25 @@ final readonly class SlowestFirst
         return new self($timingsByFile, self::median(array_values($timingsByFile)));
     }
 
+    public static function fileOf(string $class): ?string
+    {
+        foreach (['P\\'.$class, $class] as $candidate) {
+            if (! class_exists($candidate, false)) {
+                continue;
+            }
+
+            if (is_a($candidate, HasPrintableTestCaseName::class, true) && property_exists($candidate, '__filename') && is_string($candidate::$__filename)) {
+                return $candidate::$__filename;
+            }
+
+            $file = new ReflectionClass($candidate)->getFileName();
+
+            return $file === false ? null : (realpath($file) ?: $file);
+        }
+
+        return null;
+    }
+
     /**
      * @template TGroup of non-empty-list<non-empty-string>
      *
@@ -81,25 +100,6 @@ final readonly class SlowestFirst
         }
 
         return $total;
-    }
-
-    private static function fileOf(string $class): ?string
-    {
-        foreach (['P\\'.$class, $class] as $candidate) {
-            if (! class_exists($candidate, false)) {
-                continue;
-            }
-
-            if (is_a($candidate, HasPrintableTestCaseName::class, true) && property_exists($candidate, '__filename') && is_string($candidate::$__filename)) {
-                return $candidate::$__filename;
-            }
-
-            $file = new ReflectionClass($candidate)->getFileName();
-
-            return $file === false ? null : (realpath($file) ?: $file);
-        }
-
-        return null;
     }
 
     /**

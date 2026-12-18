@@ -2859,6 +2859,8 @@
   ✓ parallel group-filtered run is not considered empty when a worker ends on a fully filtered file
   ✓ parallel group-filtered run still fails when the selection matches no tests
   ✓ parallel accepts a path after the option separator
+  ✓ parallel sends the test files to the workers in the configured order with dataset "no order"
+  ✓ parallel sends the test files to the workers in the configured order with dataset "reverse order"
 
    PASS  Tests\Visual\ParallelIncludePath
   ✓ parallel resolves requires through the include path with dataset "value in the same argument"
@@ -3009,4 +3011,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 48 skipped, 2253 passed (4892 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 48 skipped, 2255 passed (4894 assertions)

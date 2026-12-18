@@ -15,6 +15,7 @@ use ParaTest\WrapperRunner\MissingResultsException;
 use ParaTest\WrapperRunner\SuiteLoader;
 use ParaTest\WrapperRunner\WrapperWorker;
 use Pest\Plugins\Parallel;
+use Pest\Plugins\Parallel\Support\ConfiguredOrder;
 use Pest\Plugins\Parallel\Support\SlowestFirst;
 use Pest\Plugins\Shard;
 use Pest\Plugins\Tia;
@@ -176,7 +177,7 @@ final class WrapperRunner implements RunnerInterface
             $this->output,
             $this->codeCoverageFilterRegistry,
         );
-        $this->pending = $this->slowestFirst($this->getTestFiles($suiteLoader));
+        $this->pending = $this->slowestFirst($this->configuredOrder($this->getTestFiles($suiteLoader)));
 
         $result = TestResultFacade::result();
 
@@ -231,6 +232,20 @@ final class WrapperRunner implements RunnerInterface
         }
 
         return $runTmpDir;
+    }
+
+    /**
+     * @param  list<non-empty-list<non-empty-string>>  $groups
+     * @return list<non-empty-list<non-empty-string>>
+     */
+    private function configuredOrder(array $groups): array
+    {
+        $sortedTestSuite = TestSuite::getInstance()->sortedTestSuite;
+        TestSuite::getInstance()->sortedTestSuite = null;
+
+        return $sortedTestSuite === null
+            ? $groups
+            : ConfiguredOrder::fromTestSuite($sortedTestSuite)->order($groups);
     }
 
     /**
