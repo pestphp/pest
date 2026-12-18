@@ -19,6 +19,7 @@
     "require": {
         "php": "^8.4",
         "brianium/paratest": "^7.29.0",
+        "myclabs/deep-copy": "^1.14.0",
         "nunomaduro/collision": "^8.9.6",
         "nunomaduro/termwind": "^2.4.1",
         "pestphp/pest-plugin": "^5.0.0",

@@ -1423,6 +1423,63 @@
   ✓ nested → it may be associated with an pr #1, #4, #5, #6, #3
   // an note between an the pr
 
+   PASS  Tests\Features\Property
+  ✓ it passes when each example holds
+  ✓ it accepts a property that returns true
+  ✓ it fails when the property returns false
+  ✓ it shrinks an integer to the smallest counterexample
+  ✓ it shrinks a negative integer toward zero
+  ✓ it shrinks a list to the shortest counterexample
+  ✓ it shrinks each argument
+  ✓ it keeps the message of the original failure
+  ✓ it treats an exception as a failure
+  ✓ it reproduces the same counterexample with the same seed
+  ✓ it runs the property the given number of times
+  ✓ it rejects a number of runs less than one
+  ✓ it gives up when a filter rejects each value
+  ✓ it gives the reason when an example draws too many choices
+  ✓ it rejects a property that is a generator
+  ✓ it rejects a property that returns a generator of another function
+  ✓ it reports the arguments before a property changes them by reference
+  ✓ it reports the arguments that the property received before it changed an object
+  ✓ it gives each run its own copy of an object that a generator holds with dataset "constant"
+  ✓ it gives each run its own copy of an object that a generator holds with dataset "elements"
+  ✓ it reports the original object when the property changed a constant
+  ✓ it keeps an enum case as the same instance
+  ✓ it shrinks only to a counterexample with the original failure
+  ✓ it does not shrink to a failure from another origin
+  ✓ it keeps the counterexample when a shrink probe skips the test
+  ✓ it keeps the counterexample when a generator throws during shrinking
+  ✓ it keeps shrinking after a replay that is not simpler
+  ✓ it generates integers inside the bounds with dataset "positive"
+  ✓ it generates integers inside the bounds with dataset "negative"
+  ✓ it generates integers inside the bounds with dataset "mixed"
+  ✓ it generates integers inside the bounds with dataset "single"
+  ✓ it generates integers inside the bounds with dataset "full range"
+  ✓ it rejects integer bounds in the wrong order
+  ✓ it generates decimals with the exact scale inside the bounds
+  ✓ it generates decimals at scale zero
+  ✓ it shrinks a decimal to the smallest amount that fails
+  ✓ it rejects a bound that no integer can hold at the scale
+  ✓ it accepts the largest scale with dataset "zero"
+  ✓ it accepts the largest scale with dataset "smallest step"
+  ✓ it accepts the largest scale with dataset "largest amount"
+  ✓ it rejects a scale outside 0 to 19 with dataset "negative"
+  ✓ it rejects a scale outside 0 to 19 with dataset "one more than the largest"
+  ✓ it rejects a scale outside 0 to 19 with dataset "largest integer"
+  ✓ it rejects a decimal bound that is not a number with dataset "text"
+  ✓ it rejects a decimal bound that is not a number with dataset "too precise"
+  ✓ it rejects a decimal bound that is not a number with dataset "too large"
+  ✓ it generates strings from the alphabet inside the length bounds
+  ✓ it rejects an empty alphabet
+  ✓ it generates lists inside the size bounds
+  ✓ it picks one of the given values
+  ✓ it picks one of the given generators
+  ✓ it rejects an empty choice with dataset "elements"
+  ✓ it rejects an empty choice with dataset "generators"
+  ✓ it generates an array of a fixed shape
+  ✓ it maps and binds generated values
+
    PASS  Tests\Features\References
   ✓ it can reference a specific class
   ✓ it can reference a specific class method
@@ -3009,4 +3066,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 48 skipped, 2253 passed (4892 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 48 skipped, 2308 passed (10188 assertions)
