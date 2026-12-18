@@ -92,32 +92,19 @@ final class Laravel extends AbstractPreset
             ->not->toExtend('Illuminate\Console\Command')
             ->ignoring('App\Console\Commands');
 
-        $this->expectations[] = expect('App\Mail')
-            ->classes()
-            ->toExtend('Illuminate\Mail\Mailable');
-
-        $this->expectations[] = expect('App\Mail')
-            ->classes()
-            ->toImplement('Illuminate\Contracts\Queue\ShouldQueue');
-
         $this->expectations[] = expect('App')
             ->not->toExtend('Illuminate\Mail\Mailable')
             ->ignoring('App\Mail');
 
         $this->expectations[] = expect('App\Jobs')
             ->classes()
-            ->toImplement('Illuminate\Contracts\Queue\ShouldQueue');
+            ->toImplement('Illuminate\Contracts\Queue\ShouldQueue')
+            ->ignoring('App\Jobs\Middleware');
 
         $this->expectations[] = expect('App\Jobs')
             ->classes()
-            ->toHaveMethod('handle');
-
-        $this->expectations[] = expect('App\Listeners')
-            ->toHaveMethod('handle');
-
-        $this->expectations[] = expect('App\Notifications')
-            ->classes()
-            ->toExtend('Illuminate\Notifications\Notification');
+            ->toHaveMethod('handle')
+            ->ignoring('App\Jobs\Middleware');
 
         $this->expectations[] = expect('App')
             ->not->toExtend('Illuminate\Notifications\Notification')
