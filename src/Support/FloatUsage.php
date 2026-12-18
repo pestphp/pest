@@ -120,13 +120,20 @@ final class FloatUsage
     private static function declarationSpan(array $tokens, ReflectionClass $class): ?array
     {
         $line = $class->getStartLine();
+        $namespace = '';
 
         foreach ($tokens as $index => $token) {
+            if ($token->is(T_NAMESPACE)) {
+                $namespace = self::declaredNamespace($tokens, $index);
+            }
+
             if ($line === false || $token->line < $line || ! $token->is(self::CLASS_LIKE_KEYWORDS)) {
                 continue;
             }
 
-            if (strcasecmp(($tokens[$index + 1] ?? null)->text ?? '', $class->getShortName()) !== 0) {
+            $declaredName = ltrim($namespace.'\\'.(($tokens[$index + 1] ?? null)->text ?? ''), '\\');
+
+            if (strcasecmp($declaredName, $class->getName()) !== 0) {
                 continue;
             }
 

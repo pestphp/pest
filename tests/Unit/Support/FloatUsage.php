@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Pest\Arch\Factories\ObjectDescriptionFactory;
 use Pest\Support\FloatUsage;
 
 function floatUsageLines(string $source): array
@@ -209,3 +210,23 @@ it('drops the function imports of a namespace at the next namespace', function (
 
     expect(floatUsageLines($source))->toBe([11]);
 });
+
+it('finds the declaration with the namespace of the object when two classes share a short name on one line', function (string $class, array $lines): void {
+    $path = sys_get_temp_dir().DIRECTORY_SEPARATOR.'pest-float-usage-duplicate.php';
+    file_put_contents($path, '<?php namespace PestFloatUsage\First { final class Duplicate { public float $rate = 0.5; } } namespace PestFloatUsage\Second { final class Duplicate { public int $cents = 0; } }');
+
+    try {
+        require_once $path;
+
+        $object = ObjectDescriptionFactory::make($path);
+        $object->name = $class;
+        $object->reflectionClass = new ReflectionClass($class);
+
+        expect(FloatUsage::linesOf($object))->toBe($lines);
+    } finally {
+        unlink($path);
+    }
+})->with([
+    'the class with float' => ['PestFloatUsage\First\Duplicate', [1, 1]],
+    'the class without float' => ['PestFloatUsage\Second\Duplicate', []],
+]);

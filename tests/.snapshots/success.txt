@@ -2758,6 +2758,8 @@
   ✓ it reads a function import inside a mixed group import
   ✓ it keeps a function import inside the namespace block that declares it
   ✓ it drops the function imports of a namespace at the next namespace
+  ✓ it finds the declaration with the namespace of the object when two classes share a short name on one line with dataset "the class with float"
+  ✓ it finds the declaration with the namespace of the object when two classes share a short name on one line with dataset "the class without float"
 
    PASS  Tests\Unit\Support\Git
   ✓ it raises a timed out command instead of answering with ('result')
@@ -3053,4 +3055,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 48 skipped, 2295 passed (4959 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 48 skipped, 2297 passed (4961 assertions)
