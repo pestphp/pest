@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Pest\Plugins\Tia\JsModuleGraph;
+use Pest\Plugins\Tia\Storage;
 
 function tiaJsModuleGraphCall(string $method, mixed ...$arguments): mixed
 {
@@ -50,7 +51,21 @@ beforeEach(function (): void {
 });
 
 afterEach(function (): void {
+    Storage::purge($this->projectRoot);
     tiaJsModuleGraphRemove($this->projectRoot);
+});
+
+it('does not reuse a module graph cached before test files were excluded', function (): void {
+    $fingerprint = tiaJsModuleGraphCall('fingerprint', $this->projectRoot);
+    $graph = ['resources/js/testOnlyHelper.js' => ['Dashboard.spec']];
+    tiaJsModuleGraphCall('writeCache', $this->projectRoot, $fingerprint, $graph);
+
+    expect(JsModuleGraph::buildStrict($this->projectRoot))->toBe($graph);
+
+    $path = tiaJsModuleGraphCall('cachePath', $this->projectRoot);
+    file_put_contents($path, json_encode(['fingerprint' => $fingerprint, 'graph' => $graph]));
+
+    expect(JsModuleGraph::buildStrict($this->projectRoot))->toBeNull();
 });
 
 it('accepts a page directory candidate only when every segment matches the casing on disk', function (string $candidate, bool $expected): void {

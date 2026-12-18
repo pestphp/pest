@@ -88,6 +88,7 @@
    WARN  Tests\Features\Coverage
   ✓ it has plugin
   - it adds coverage if --coverage exist → Coverage is not available
+  ✓ it gives each process its own coverage report path
   ✓ it adds coverage if --min exist
   ✓ it adds coverage if --exactly exist
   ✓ it adds coverage if --only-covered exist
@@ -2337,6 +2338,7 @@
   ✓ locally configured tia stays off when CI is detected with ('GITHUB_ACTIONS')
 
    PASS  Tests\Unit\Plugins\Tia\JsModuleGraph
+  ✓ it does not reuse a module graph cached before test files were excluded
   ✓ it accepts a page directory candidate only when every segment matches the casing on disk with dataset "exact"
   ✓ it accepts a page directory candidate only when every segment matches the casing on disk with dataset "wrong leaf"
   ✓ it accepts a page directory candidate only when every segment matches the casing on disk with dataset "wrong parent"
@@ -3055,4 +3057,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 51 skipped, 2296 passed (4947 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 51 skipped, 2298 passed (4951 assertions)

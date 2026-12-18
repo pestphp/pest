@@ -16,6 +16,8 @@ final class JsModuleGraph
 
     private const string CACHE_FILE = 'js-module-graph.cache.json';
 
+    private const int CACHE_VERSION = 2;
+
     /**
      * @var list<string>
      */
@@ -364,7 +366,7 @@ final class JsModuleGraph
             return null;
         }
 
-        if (($decoded['fingerprint'] ?? null) !== $fingerprint) {
+        if (($decoded['version'] ?? null) !== self::CACHE_VERSION || ($decoded['fingerprint'] ?? null) !== $fingerprint) {
             return null;
         }
 
@@ -410,6 +412,7 @@ final class JsModuleGraph
         }
 
         $payload = json_encode([
+            'version' => self::CACHE_VERSION,
             'fingerprint' => $fingerprint,
             'graph' => $graph,
         ]);

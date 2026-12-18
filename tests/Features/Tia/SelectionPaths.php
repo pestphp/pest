@@ -227,7 +227,7 @@ test('a changed JS module that no Inertia page imports falls back to the watch p
     $project->seed('master');
 
     $fingerprint = new ReflectionMethod(JsModuleGraph::class, 'fingerprint')->invoke(null, $project->path());
-    file_put_contents($project->graphDir().DIRECTORY_SEPARATOR.'js-module-graph.cache.json', json_encode(['fingerprint' => $fingerprint, 'graph' => []]));
+    new ReflectionMethod(JsModuleGraph::class, 'writeCache')->invoke(null, $project->path(), $fingerprint, []);
 
     $project->write('resources/js/widget.js', "export const widget = 2\n");
     $project->snapshot();
