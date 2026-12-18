@@ -12,6 +12,7 @@ use Rector\DeadCode\Rector\ClassMethod\RemoveReturnTagIncompatibleWithNativeType
 use Rector\DeadCode\Rector\ClassMethod\RemoveUnusedConstructorParamRector;
 use Rector\DeadCode\Rector\ClassMethod\RemoveUselessUnionReturnDocblockRector;
 use Rector\DeadCode\Rector\Property\RemoveUnusedPrivatePropertyRector;
+use Rector\Php55\Rector\String_\StringClassNameToClassConstantRector;
 use Rector\TypeDeclaration\Rector\ArrowFunction\AddArrowFunctionReturnTypeRector;
 use Rector\TypeDeclaration\Rector\ClassMethod\NarrowObjectReturnTypeRector;
 use Rector\TypeDeclaration\Rector\ClassMethod\ReturnNeverTypeRector;
@@ -51,6 +52,9 @@ return RectorConfig::configure()
         ],
         IssetOnPropertyObjectToPropertyExistsRector::class => [
             __DIR__.'/tests',
+        ],
+        StringClassNameToClassConstantRector::class => [
+            __DIR__.'/src/Plugins/Tia/Recorder.php',
         ],
     ])
     ->withPreparedSets(

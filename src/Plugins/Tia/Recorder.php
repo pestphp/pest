@@ -29,11 +29,27 @@ final class Recorder
     /** @var array<string, true> */
     private array $perTestUsesDatabase = [];
 
+    /** @var array<string, true> */
+    private array $perTestMigratesDatabase = [];
+
+    /** @var array<string, true> */
+    private array $processSetupTables = [];
+
+    private bool $currentTestSharesProcessDatabase = false;
+
     /** @var array<string, string|null> */
     private array $classFileCache = [];
 
-    /** @var array<string, bool> */
-    private array $classUsesDatabaseCache = [];
+    /** @var array<string, array<string, true>> */
+    private array $classTraitsCache = [];
+
+    private const string REFRESH_DATABASE = 'Illuminate\\Foundation\\Testing\\RefreshDatabase';
+
+    private const string DATABASE_MIGRATIONS = 'Illuminate\\Foundation\\Testing\\DatabaseMigrations';
+
+    private const string DATABASE_TRUNCATION = 'Illuminate\\Foundation\\Testing\\DatabaseTruncation';
+
+    private const string DATABASE_TRANSACTIONS = 'Illuminate\\Foundation\\Testing\\DatabaseTransactions';
 
     private bool $active = false;
 
@@ -115,6 +131,9 @@ final class Recorder
             return;
         }
 
+        $traits = $this->classTraits($className);
+        $this->currentTestSharesProcessDatabase = isset($traits[self::REFRESH_DATABASE]) || isset($traits[self::DATABASE_TRUNCATION]);
+
         $file = $this->resolveTestFile($className, $fallbackFile);
 
         if ($file === null) {
@@ -131,7 +150,11 @@ final class Recorder
             ReadCapture::start($this);
         }
 
-        if ($this->classUsesDatabase($className)) {
+        if ($this->currentTestSharesProcessDatabase || isset($traits[self::DATABASE_MIGRATIONS])) {
+            $this->perTestMigratesDatabase[$file] = true;
+        }
+
+        if (isset($this->perTestMigratesDatabase[$file]) || isset($traits[self::DATABASE_TRANSACTIONS])) {
             $this->perTestUsesDatabase[$file] = true;
         }
 
@@ -151,6 +174,8 @@ final class Recorder
 
     public function endTest(): void
     {
+        $this->currentTestSharesProcessDatabase = false;
+
         if (! $this->active || $this->currentTestFile === null) {
             return;
         }
@@ -255,48 +280,57 @@ final class Recorder
         return $watchPatterns;
     }
 
-    private function classUsesDatabase(string $className): bool
+    /**
+     * @return array<string, true>
+     */
+    private function classTraits(string $className): array
     {
-        if (array_key_exists($className, $this->classUsesDatabaseCache)) {
-            return $this->classUsesDatabaseCache[$className];
+        if (array_key_exists($className, $this->classTraitsCache)) {
+            return $this->classTraitsCache[$className];
         }
 
         if (! class_exists($className, false)) {
-            return $this->classUsesDatabaseCache[$className] = false;
+            return $this->classTraitsCache[$className] = [];
         }
 
-        static $needles = [
-            'Illuminate\\Foundation\\Testing\\RefreshDatabase' => true,
-            'Illuminate\\Foundation\\Testing\\DatabaseMigrations' => true,
-            'Illuminate\\Foundation\\Testing\\DatabaseTransactions' => true,
-        ];
-
+        $traits = [];
+        $pending = [];
         $reflection = new ReflectionClass($className);
 
         do {
-            foreach (array_keys($reflection->getTraits()) as $traitName) {
-                if (isset($needles[$traitName])) {
-                    return $this->classUsesDatabaseCache[$className] = true;
-                }
-            }
-
+            $pending = [...$pending, ...$reflection->getTraits()];
             $reflection = $reflection->getParentClass();
         } while ($reflection !== false && ! $reflection->isInternal());
 
-        return $this->classUsesDatabaseCache[$className] = false;
+        while ($pending !== []) {
+            $trait = array_pop($pending);
+
+            if (isset($traits[$trait->getName()])) {
+                continue;
+            }
+
+            $traits[$trait->getName()] = true;
+            $pending = [...$pending, ...$trait->getTraits()];
+        }
+
+        return $this->classTraitsCache[$className] = $traits;
     }
 
-    public function linkTable(string $table): void
+    public function linkTable(string $table, bool $duringProcessDatabaseSetup = false): void
     {
         if (! $this->active) {
             return;
         }
 
-        if ($this->currentTestFile === null) {
+        if ($table === '') {
             return;
         }
 
-        if ($table === '') {
+        if ($duringProcessDatabaseSetup && $this->currentTestSharesProcessDatabase) {
+            $this->processSetupTables[strtolower($table)] = true;
+        }
+
+        if ($this->currentTestFile === null) {
             return;
         }
 
@@ -337,7 +371,19 @@ final class Recorder
     {
         $out = [];
 
-        foreach ($this->perTestTables as $testFile => $tables) {
+        $databaseTests = $this->perTestUsesDatabase + array_fill_keys(array_keys($this->perTestTables), true);
+
+        foreach (array_keys($databaseTests) as $testFile) {
+            $tables = ($this->perTestTables[$testFile] ?? []) + $this->processSetupTables;
+
+            if (isset($this->perTestMigratesDatabase[$testFile])) {
+                $tables[Graph::MIGRATING_TEST_MARKER] = true;
+            }
+
+            if ($tables === []) {
+                continue;
+            }
+
             $names = array_map(strval(...), array_keys($tables));
             sort($names);
             $out[$testFile] = $names;
@@ -358,12 +404,6 @@ final class Recorder
         }
 
         return $out;
-    }
-
-    /** @return array<string, true> */
-    public function perTestUsesDatabase(): array
-    {
-        return $this->perTestUsesDatabase;
     }
 
     private function resolveTestFile(string $className, string $fallbackFile): ?string
@@ -476,8 +516,11 @@ final class Recorder
         $this->perTestTables = [];
         $this->perTestInertiaComponents = [];
         $this->perTestUsesDatabase = [];
+        $this->perTestMigratesDatabase = [];
+        $this->processSetupTables = [];
+        $this->currentTestSharesProcessDatabase = false;
         $this->classFileCache = [];
-        $this->classUsesDatabaseCache = [];
+        $this->classTraitsCache = [];
         $this->sourceScope = null;
         $this->recordsTestFile = null;
         $this->active = false;

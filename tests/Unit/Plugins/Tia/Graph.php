@@ -54,6 +54,31 @@ describe('applyMigrationChanges()', function (): void {
         expect($affected)->toBe(['tests/Feature/OrderTest.php']);
     });
 
+    it('selects the migrating test with the fewest tables when no test uses the changed tables', function (): void {
+        $graph = new Graph($this->projectRoot);
+        $graph->replaceTestTables([
+            'tests/Feature/UserTest.php' => ['migrations', 'posts', 'users'],
+            'tests/Feature/PostTest.php' => ['migrations', 'posts'],
+            'tests/Feature/CommentTest.php' => ['comments'],
+        ]);
+
+        $affected = $graph->affected(['database/migrations/2024_01_01_000000_create_orders_table.php']);
+
+        expect($affected)->toBe(['tests/Feature/PostTest.php']);
+    });
+
+    it('selects no extra migrating test when a selected test already migrates', function (): void {
+        $graph = new Graph($this->projectRoot);
+        $graph->replaceTestTables([
+            'tests/Feature/OrderTest.php' => ['migrations', 'orders', 'users'],
+            'tests/Feature/PostTest.php' => ['migrations'],
+        ]);
+
+        $affected = $graph->affected(['database/migrations/2024_01_01_000000_create_orders_table.php']);
+
+        expect($affected)->toBe(['tests/Feature/OrderTest.php']);
+    });
+
     it('falls back to watch patterns when no table usage was recorded at all', function (): void {
         $this->watchPatterns->add(['database/migrations/**' => 'tests/Feature']);
 

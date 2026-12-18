@@ -3,6 +3,14 @@
 declare(strict_types=1);
 
 use Pest\Plugins\Tia\Recorder;
+use Tests\Fixtures\Tia\DatabaseTestCases\LazilyRefreshesDatabase;
+use Tests\Fixtures\Tia\DatabaseTestCases\MigratesDatabase;
+use Tests\Fixtures\Tia\DatabaseTestCases\RefreshesDatabase;
+use Tests\Fixtures\Tia\DatabaseTestCases\RefreshesDatabaseWithoutQueries;
+use Tests\Fixtures\Tia\DatabaseTestCases\UsesNoDatabase;
+use Tests\Fixtures\Tia\DatabaseTestCases\WrapsDatabaseInTransactions;
+
+require_once dirname(__DIR__, 3).'/Fixtures/Tia/DatabaseTestCases.php';
 use Symfony\Component\Process\Process;
 
 describe('activateLinkTracking()', function (): void {
@@ -140,5 +148,82 @@ describe('recordOnly()', function (): void {
         $recorder->endTest();
 
         expect($recorder->perTestFiles())->toBe(['/project/tests/Feature/KnownTest.php' => ['/project/app/Known.php']]);
+    });
+});
+
+describe('database tests', function (): void {
+    it('links the tables of the one-time database setup to every database test of the process', function (): void {
+        $recorder = new Recorder;
+        $recorder->activateLinkTracking();
+
+        $recorder->beginTest(RefreshesDatabase::class, 'seeds', '');
+        $recorder->linkTable('categories', duringProcessDatabaseSetup: true);
+        $recorder->linkTable('posts');
+        $recorder->endTest();
+
+        $recorder->beginTest(WrapsDatabaseInTransactions::class, 'reads', '');
+        $recorder->linkTable('comments');
+        $recorder->endTest();
+
+        $recorder->beginTest(RefreshesDatabaseWithoutQueries::class, 'queries nothing', '');
+        $recorder->endTest();
+
+        $recorder->beginTest(UsesNoDatabase::class, 'computes', '');
+        $recorder->endTest();
+
+        expect($recorder->perTestTables())->toBe([
+            '/project/tests/Feature/RefreshesDatabaseTest.php' => ['categories', 'migrations', 'posts'],
+            '/project/tests/Feature/WrapsDatabaseInTransactionsTest.php' => ['categories', 'comments'],
+            '/project/tests/Feature/RefreshesDatabaseWithoutQueriesTest.php' => ['categories', 'migrations'],
+        ]);
+    });
+
+    it('keeps the setup tables of a test that migrates its own database to that test', function (): void {
+        $recorder = new Recorder;
+        $recorder->activateLinkTracking();
+
+        $recorder->beginTest(MigratesDatabase::class, 'seeds', '');
+        $recorder->linkTable('categories', duringProcessDatabaseSetup: true);
+        $recorder->endTest();
+
+        $recorder->beginTest(WrapsDatabaseInTransactions::class, 'reads', '');
+        $recorder->linkTable('comments');
+        $recorder->endTest();
+
+        expect($recorder->perTestTables())->toBe([
+            '/project/tests/Feature/MigratesDatabaseTest.php' => ['categories', 'migrations'],
+            '/project/tests/Feature/WrapsDatabaseInTransactionsTest.php' => ['comments'],
+        ]);
+    });
+
+    it('links the one-time database setup of a test it does not record', function (): void {
+        $recorder = new Recorder;
+        $recorder->activateLinkTracking();
+        $recorder->recordOnly(fn (string $testFile): bool => $testFile !== RefreshesDatabase::$__filename);
+
+        $recorder->beginTest(RefreshesDatabase::class, 'seeds', '');
+        $recorder->linkTable('categories', duringProcessDatabaseSetup: true);
+        $recorder->linkTable('posts');
+        $recorder->endTest();
+
+        $recorder->beginTest(RefreshesDatabaseWithoutQueries::class, 'queries nothing', '');
+        $recorder->endTest();
+
+        expect($recorder->perTestTables())->toBe([
+            '/project/tests/Feature/RefreshesDatabaseWithoutQueriesTest.php' => ['categories', 'migrations'],
+        ]);
+    });
+
+    it('detects a database trait that another trait uses', function (): void {
+        $recorder = new Recorder;
+        $recorder->activateLinkTracking();
+
+        $recorder->beginTest(LazilyRefreshesDatabase::class, 'seeds', '');
+        $recorder->linkTable('categories', duringProcessDatabaseSetup: true);
+        $recorder->endTest();
+
+        expect($recorder->perTestTables())->toBe([
+            '/project/tests/Feature/LazilyRefreshesDatabaseTest.php' => ['categories', 'migrations'],
+        ]);
     });
 });

@@ -9,6 +9,10 @@ use Pest\Plugins\Tia\Recorder;
 use Pest\Plugins\Tia\TableExtractor;
 use Pest\Plugins\Tia\WatchPatterns;
 use Pest\Support\Container;
+use Tests\Fixtures\Tia\DatabaseTestCases\RefreshesDatabase;
+use Tests\Fixtures\Tia\DatabaseTestCases\UsesNoDatabase;
+
+require_once dirname(__DIR__, 3).'/Fixtures/Tia/DatabaseTestCases.php';
 
 it('exports numeric table dependencies from the recorder as strings', function (): void {
     $recorder = new Recorder;
@@ -114,36 +118,29 @@ it('preserves numeric worker tables through payload cleaning union and graph rel
     }
 });
 
-it('preserves observed and migration added numeric tables when augmenting database tests', function (): void {
-    $root = tiaNumericTableProject();
+it('preserves numeric tables of the one-time database setup', function (): void {
+    $recorder = new Recorder;
+    $recorder->activateLinkTracking();
+    $recorder->beginTest(RefreshesDatabase::class, 'seeds', '');
+    $recorder->linkTable('456', duringProcessDatabaseSetup: true);
 
-    try {
-        file_put_contents($root.'/database/migrations/create_numeric.php', "<?php Schema::create('456', function (): void {});");
-        $tia = new ReflectionClass(Tia::class)->newInstanceWithoutConstructor();
-        $tables = new ReflectionMethod(Tia::class, 'augmentDatabaseTestTables')->invoke($tia, [
-            $root.'/tests/Unit/NumericTest.php' => ['123', '0', '001', 'users'],
-            $root.'/tests/Unit/ControlTest.php' => ['orders'],
-        ], [$root.'/tests/Unit/NumericTest.php' => true], $root);
-
-        expect($tables)->toBe([
-            $root.'/tests/Unit/NumericTest.php' => ['0', '001', '123', '456', 'users'],
-            $root.'/tests/Unit/ControlTest.php' => ['orders'],
-        ]);
-
-        tiaAssertNumericTableGraph($root, [], $tables, [
-            'tests/Unit/NumericTest.php' => ['0', '001', '123', '456', 'users'],
-            'tests/Unit/ControlTest.php' => ['orders'],
-        ], [
-            ['123', ['tests/Unit/NumericTest.php']],
-            ['0', ['tests/Unit/NumericTest.php']],
-            ['001', ['tests/Unit/NumericTest.php']],
-            ['456', ['tests/Unit/NumericTest.php']],
-            ['users', ['tests/Unit/NumericTest.php']],
-            ['orders', ['tests/Unit/ControlTest.php']],
-        ]);
-    } finally {
-        tiaRemoveNumericTableProject($root);
+    foreach (['123', '0', '001', 'users'] as $table) {
+        $recorder->linkTable($table);
     }
+
+    $recorder->endTest();
+    $recorder->beginTest(UsesNoDatabase::class, 'reads', '');
+    $recorder->linkTable('orders');
+    $recorder->endTest();
+
+    $tables = $recorder->perTestTables();
+    sort($tables['/project/tests/Feature/RefreshesDatabaseTest.php'], SORT_STRING);
+    sort($tables['/project/tests/Unit/UsesNoDatabaseTest.php'], SORT_STRING);
+
+    expect($tables)->toBe([
+        '/project/tests/Feature/RefreshesDatabaseTest.php' => ['0', '001', '123', '456', 'migrations', 'users'],
+        '/project/tests/Unit/UsesNoDatabaseTest.php' => ['456', 'orders'],
+    ]);
 });
 
 function tiaNumericTableProject(): string
