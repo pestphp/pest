@@ -419,6 +419,9 @@ function tiaViteCasingResults(): array
     return $cache = $results;
 }
 
+/**
+ * @return array<string, array<array<string, string[]|string>|string>>
+ */
 function tiaSfcFixtures(): array
 {
     return [

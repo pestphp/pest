@@ -1653,6 +1653,9 @@
   ✓ a test
   ✓ higher order message test
 
+   PASS  Tests\Features\TestSuiteFile
+  ✓ it runs a test suite file given by a path that is not canonical
+
    PASS  Tests\Features\ThrowsNoExceptions
   ✓ it allows access to the underlying expectNotToPerformAssertions method
   ✓ it allows performing no expectations without being risky
@@ -3052,4 +3055,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 51 skipped, 2295 passed (4945 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 51 skipped, 2296 passed (4947 assertions)
