@@ -29,7 +29,7 @@ final class Coverage
 
     public static function getPath(): string
     {
-        return self::getTempDirectory().DIRECTORY_SEPARATOR.'coverage.php';
+        return self::getTempDirectory().DIRECTORY_SEPARATOR.'coverage.'.getmypid().'.php';
     }
 
     public static function getShardsDirectory(): string

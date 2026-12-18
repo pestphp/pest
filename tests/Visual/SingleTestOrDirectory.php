@@ -51,6 +51,24 @@ test('keeps namespace filters unchanged', function () use ($snapshot): void {
     expect(removeAnsiEscapeSequences($process->getOutput()))->toContain($snapshot('allows-to-run-a-single-test'));
 })->skipOnWindows();
 
+test('matches a filter anchored after the trailing space of a description', function (): void {
+    $process = new Process([
+        'php',
+        'bin/pest',
+        'tests/Fixtures/Suites/TrailingSpaceDescription.php',
+        '--filter',
+        '/^(P\\\\)?Tests\\\\Fixtures\\\\Suites\\\\TrailingSpaceDescription::has\\sa\\strailing\\sspace\\s$/',
+        '--colors=never',
+    ], dirname(__DIR__, 2),
+        ['COLLISION_PRINTER' => 'DefaultPrinter', 'COLLISION_IGNORE_DURATION' => 'true', 'PAO_DISABLE' => '1'],
+    );
+
+    $process->run();
+
+    expect($process->getExitCode())->toBe(0)
+        ->and(removeAnsiEscapeSequences($process->getOutput()))->toContain('Tests:    1 passed (1 assertions)');
+})->skipOnWindows();
+
 test('converts a namespace after the retry flag', function () use ($snapshot): void {
     $process = new Process([
         'php',

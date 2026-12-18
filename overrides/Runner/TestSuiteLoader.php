@@ -19,6 +19,7 @@ use function array_values;
 use function basename;
 use function class_exists;
 use function get_declared_classes;
+use function realpath;
 use function substr;
 
 /**
@@ -53,6 +54,7 @@ final class TestSuiteLoader
      */
     public function load(string $suiteClassFile): ReflectionClass
     {
+        $suiteClassFile = realpath($suiteClassFile) ?: $suiteClassFile;
         $suiteClassName = $this->classNameFromFileName($suiteClassFile);
 
         (static function () use ($suiteClassFile) {
