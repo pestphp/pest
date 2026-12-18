@@ -130,6 +130,7 @@ final class Graph
 
         $this->applyWatchPatternFallback(
             $nonMigrationPaths,
+            $migrationPaths,
             $unparseableMigrations,
             $preciselyHandledPages,
             $sharedFilesResolved,
@@ -635,6 +636,7 @@ final class Graph
 
     /**
      * @param  list<string>  $nonMigrationPaths
+     * @param  list<string>  $migrationPaths
      * @param  list<string>  $unparseableMigrations
      * @param  array<string, true>  $preciselyHandledPages
      * @param  array<string, true>  $sharedFilesResolved
@@ -643,6 +645,7 @@ final class Graph
      */
     private function applyWatchPatternFallback(
         array $nonMigrationPaths,
+        array $migrationPaths,
         array $unparseableMigrations,
         array $preciselyHandledPages,
         array $sharedFilesResolved,
@@ -650,7 +653,7 @@ final class Graph
         array &$affectedSet,
     ): void {
         $watchedPaths = $unparseableMigrations;
-        $linkedPaths = [];
+        $linkedPaths = array_diff($migrationPaths, $unparseableMigrations);
 
         foreach ($nonMigrationPaths as $rel) {
             if (isset($preciselyHandledPages[$rel])) {

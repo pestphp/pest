@@ -64,6 +64,22 @@ describe('applyMigrationChanges()', function (): void {
 
         expect($affected)->toBe(['tests/Feature/OrderTest.php']);
     });
+
+    it('applies custom watch patterns alongside the recorded tables', function (): void {
+        $this->watchPatterns->add(['database/migrations/**' => 'tests/Feature/AdminTest.php']);
+
+        $graph = new Graph($this->projectRoot);
+        $graph->link('tests/Feature/OrderTest.php', 'app/Models/Order.php');
+        $graph->link('tests/Feature/AdminTest.php', 'app/Http/Controllers/AdminController.php');
+        $graph->replaceTestTables([
+            'tests/Feature/OrderTest.php' => ['orders'],
+            'tests/Feature/AdminTest.php' => ['users'],
+        ]);
+
+        $affected = $graph->affected(['database/migrations/2024_01_01_000000_create_orders_table.php']);
+
+        expect($affected)->toEqualCanonicalizing(['tests/Feature/OrderTest.php', 'tests/Feature/AdminTest.php']);
+    });
 });
 
 describe('rerun tracking', function (): void {
