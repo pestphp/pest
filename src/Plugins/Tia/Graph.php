@@ -143,6 +143,23 @@ final class Graph
     }
 
     /**
+     * @return array<int, string>
+     */
+    public function affectedByNodeDependencies(): array
+    {
+        $affectedSet = array_fill_keys(Arr::stringKeys($this->testInertiaComponents), true);
+
+        /** @var WatchPatterns $watchPatterns */
+        $watchPatterns = Container::getInstance()->get(WatchPatterns::class);
+
+        foreach ($watchPatterns->testsUnderDirectories($watchPatterns->nodeDependentDirectories(), Arr::stringKeys($this->edges)) as $testFile) {
+            $affectedSet[$testFile] = true;
+        }
+
+        return Arr::stringKeys($affectedSet);
+    }
+
+    /**
      * @param  array<int, string>  $testFiles  Project-relative paths.
      * @return list<string>
      */
