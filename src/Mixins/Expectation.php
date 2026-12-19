@@ -8,6 +8,7 @@ use BadMethodCallException;
 use Closure;
 use Countable;
 use DateTimeInterface;
+use DOMDocument;
 use Error;
 use Illuminate\Testing\TestResponse;
 use InvalidArgumentException;
@@ -19,6 +20,7 @@ use Pest\Support\Arr;
 use Pest\Support\Exporter;
 use Pest\Support\NullClosure;
 use Pest\Support\Str;
+use Pest\Support\XmlSchema;
 use Pest\TestSuite;
 use PHPUnit\Framework\Assert;
 use PHPUnit\Framework\Constraint\Constraint;
@@ -326,6 +328,24 @@ final class Expectation
     public function toEqualWithDelta(mixed $expected, float $delta, string $message = ''): self
     {
         Assert::assertEqualsWithDelta($expected, $this->value, $delta, $message);
+
+        return $this;
+    }
+
+    /**
+     * @return self<TValue>
+     */
+    public function toMatchXmlSchema(string $schema, string $message = ''): self
+    {
+        if (! is_string($this->value) && ! $this->value instanceof DOMDocument) {
+            InvalidExpectationValue::expected('string|DOMDocument');
+        }
+
+        Assert::assertSame(
+            [],
+            XmlSchema::violations($this->value, $schema),
+            $message === '' ? sprintf('The XML does not match the schema [%s].', $schema) : $message,
+        );
 
         return $this;
     }
@@ -959,7 +979,7 @@ final class Expectation
             $message = "Failed asserting that {$value} is snake_case.";
         }
 
-        Assert::assertTrue((bool) preg_match('/^[\p{Ll}_]+$/u', $value), $message);
+        Assert::assertTrue((bool) preg_match('/^[\p{Ll}_][\p{Ll}\p{Nd}_]*$/u', $value), $message);
 
         return $this;
     }
@@ -975,7 +995,7 @@ final class Expectation
             $message = "Failed asserting that {$value} is kebab-case.";
         }
 
-        Assert::assertTrue((bool) preg_match('/^[\p{Ll}-]+$/u', $value), $message);
+        Assert::assertTrue((bool) preg_match('/^[\p{Ll}-][\p{Ll}\p{Nd}-]*$/u', $value), $message);
 
         return $this;
     }
@@ -991,7 +1011,7 @@ final class Expectation
             $message = "Failed asserting that {$value} is camelCase.";
         }
 
-        Assert::assertTrue((bool) preg_match('/^\p{Ll}[\p{Ll}\p{Lu}]+$/u', $value), $message);
+        Assert::assertTrue((bool) preg_match('/^\p{Ll}[\p{Ll}\p{Lu}\p{Nd}]+$/u', $value), $message);
 
         return $this;
     }
@@ -1007,7 +1027,7 @@ final class Expectation
             $message = "Failed asserting that {$value} is StudlyCase.";
         }
 
-        Assert::assertTrue((bool) preg_match('/^\p{Lu}+\p{Ll}[\p{Ll}\p{Lu}]+$/u', $value), $message);
+        Assert::assertTrue((bool) preg_match('/^\p{Lu}[\p{Lu}\p{Nd}]*\p{Ll}[\p{Ll}\p{Lu}\p{Nd}]+$/u', $value), $message);
 
         return $this;
     }
