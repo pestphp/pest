@@ -7,6 +7,7 @@ namespace Pest\Plugins;
 use DateTimeImmutable;
 use Pest\Contracts\Plugins\AddsOutput;
 use Pest\Contracts\Plugins\HandlesArguments;
+use Pest\Contracts\Plugins\Terminable;
 use Pest\Exceptions\InvalidOption;
 use Pest\Support\Coverage as SupportCoverage;
 use Pest\Support\Str;
@@ -27,7 +28,7 @@ use Throwable;
  *
  * @phpstan-import-type SerializedCoverage from Serializer
  */
-final class Coverage implements AddsOutput, HandlesArguments
+final class Coverage implements AddsOutput, HandlesArguments, Terminable
 {
     use Concerns\HandleArguments;
 
@@ -236,6 +237,13 @@ final class Coverage implements AddsOutput, HandlesArguments
         }
 
         return $exitCode;
+    }
+
+    public function terminate(): void
+    {
+        if (is_file($reportPath = SupportCoverage::getPath())) {
+            unlink($reportPath);
+        }
     }
 
     /**

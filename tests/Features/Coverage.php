@@ -20,6 +20,13 @@ it('adds coverage if --coverage exist', function (): void {
         ->and($plugin->coverage)->toBeTrue();
 })->skip(! Coverage::isAvailable() || ! function_exists('xdebug_info') || ! in_array('coverage', xdebug_info('mode'), true), 'Coverage is not available');
 
+it('gives each process its own coverage report path', function (): void {
+    $path = fn (): string => (string) shell_exec(escapeshellarg(PHP_BINARY).' -r '.escapeshellarg('require "vendor/autoload.php"; echo Pest\Support\Coverage::getPath();'));
+
+    expect($path())->not->toBe($path())
+        ->and($path())->toStartWith(Coverage::getTempDirectory());
+});
+
 it('adds coverage if --min exist', function (): void {
     $plugin = new CoveragePlugin(new ConsoleOutput);
     expect($plugin->coverageMin)->toEqual(0.0)
@@ -77,6 +84,9 @@ it('strips blocked report flags and warns when --shard is used', function (): vo
 it('generates coverage based on file input', function (): void {
     expect(Coverage::getMissingCoverage(new class
     {
+        /**
+         * @return array<int, string[]|null>
+         */
         public function lineCoverageData(): array
         {
             return [
