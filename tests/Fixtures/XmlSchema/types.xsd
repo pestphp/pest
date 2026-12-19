@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="http://example.invalid/types" elementFormDefault="qualified">
+    <xs:simpleType name="TAmount">
+        <xs:restriction base="xs:decimal">
+            <xs:totalDigits value="18"/>
+            <xs:fractionDigits value="2"/>
+        </xs:restriction>
+    </xs:simpleType>
+    <xs:simpleType name="TTaxId">
+        <xs:restriction base="xs:token">
+            <xs:pattern value="[1-9]\d{9}"/>
+        </xs:restriction>
+    </xs:simpleType>
+</xs:schema>

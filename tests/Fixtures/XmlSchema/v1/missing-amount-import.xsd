@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="http://example.invalid/order" elementFormDefault="qualified">
+    <xs:import namespace="http://example.invalid/amount" schemaLocation="v3/amount.xsd"/>
+</xs:schema>

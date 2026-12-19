@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:order="http://example.invalid/order" targetNamespace="http://example.invalid/invoice" elementFormDefault="qualified">
+    <xs:import namespace="http://example.invalid/order" schemaLocation="v1/order.xsd"/>
+    <xs:element name="Invoice">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="Total" type="order:TTotal"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+</xs:schema>

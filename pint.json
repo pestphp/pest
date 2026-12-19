@@ -4,5 +4,8 @@
     ],
     "rules": {
         "Pint/phpdoc_type_annotations_only": true
-    }
+    },
+    "notPath": [
+        "tests/Fixtures/Arch/ToUseFloat/ClassesOnOneLine.php"
+    ]
 }
