@@ -168,3 +168,20 @@ test('parallel accepts a path after the option separator', function () use ($run
         ->toContain('Tests:    1 passed (1 assertions)')
         ->toContain('Parallel: 3 processes');
 })->skipOnWindows();
+
+test('parallel sends the test files to the workers in the configured order', function (array $arguments, array $expected): void {
+    $process = new Process(
+        ['php', 'bin/pest', '--parallel', '--processes=1', '--verbose', 'tests/Fixtures/Suites/ParallelOrder', ...$arguments],
+        dirname(__DIR__, 2),
+        ['COLLISION_PRINTER' => 'DefaultPrinter', 'COLLISION_IGNORE_DURATION' => 'true', 'PAO_DISABLE' => '1'],
+    );
+
+    $process->run();
+
+    preg_match_all('/executing: .*?(\w+)\.php/', removeAnsiEscapeSequences($process->getOutput()), $matches);
+
+    expect($matches[1])->toBe($expected);
+})->with([
+    'no order' => [[], ['PhpUnitTest', 'FirstTest', 'SecondTest']],
+    'reverse order' => [['--order-by=reverse'], ['SecondTest', 'PhpUnitTest', 'FirstTest']],
+])->skipOnWindows();
