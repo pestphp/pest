@@ -559,6 +559,7 @@
 
    PASS  Tests\Features\Expect\toBeCamelCase
   ✓ pass
+  ✓ pass with digits
   ✓ failures
   ✓ failures with custom message
   ✓ not failures
@@ -729,6 +730,7 @@
 
    PASS  Tests\Features\Expect\toBeKebabCase
   ✓ pass
+  ✓ pass with digits
   ✓ failures
   ✓ failures with custom message
   ✓ not failures
@@ -827,6 +829,7 @@
 
    PASS  Tests\Features\Expect\toBeSnakeCase
   ✓ pass
+  ✓ pass with digits
   ✓ failures
   ✓ failures with custom message
   ✓ not failures
@@ -843,6 +846,7 @@
 
    PASS  Tests\Features\Expect\toBeStudlyCase
   ✓ pass
+  ✓ pass with digits
   ✓ failures
   ✓ failures with custom message
   ✓ not failures
@@ -1111,6 +1115,7 @@
 
    PASS  Tests\Features\Expect\toHaveSnakeCaseKeys
   ✓ pass
+  ✓ pass with digits
   ✓ failures
   ✓ failures with message
   ✓ not failures
@@ -1191,6 +1196,31 @@
   ✓ snapshots of a repeated test are recorded per repetition @ repetition 2 of 3
   ✓ snapshots of a repeated test are recorded per repetition @ repetition 3 of 3
 
+   PASS  Tests\Features\Expect\toMatchXmlSchema
+  ✓ a valid invoice passes
+  ✓ a DOMDocument passes
+  ✓ an invalid invoice fails with each violation and its line
+  ✓ an amount with three decimal places fails
+  ✓ xml that is not well formed fails with dataset "unclosed element"
+  ✓ xml that is not well formed fails with dataset "empty"
+  ✓ failures with custom message
+  ✓ not passes for an invalid invoice
+  ✓ not fails for a valid invoice
+  ✓ an import from the network is refused when no local file has its name
+  ✓ a missing local import is refused even when a sibling schema has its file name with dataset "beside the declaring schema"
+  ✓ a missing local import is refused even when a sibling schema has its file name with dataset "beside the main schema"
+  ✓ a nested import resolves from the directory of the schema that declares it with dataset "two decimal places"
+  ✓ a nested import resolves from the directory of the schema that declares it with dataset "three decimal places"
+  ✓ the errors that libxml queued before the validation stay in its queue
+  ✓ the validation leaves no error in the queue when libxml does not queue errors
+  ✓ a document that fails the validation without a libxml error fails
+  ✓ not passes for a document that fails the validation without a libxml error
+  ✓ a document that passes the validation passes even when libxml queued an error
+  ✓ a schema that is not valid is refused
+  ✓ a schema that does not exist is refused
+  ✓ a value that is not xml is refused
+  ✓ the external entity loader of libxml comes back after the validation
+
    PASS  Tests\Features\Expect\toStartWith
   ✓ pass
   ✓ failures
@@ -1218,6 +1248,40 @@
   ✓ closure missing type-hint
   ✓ it can handle a non-defined exception
   ✓ it can handle a class not found Error
+
+   PASS  Tests\Features\Expect\toUseFloat
+  ✓ a class without float passes
+  ✓ a class that uses float fails on the line of the first use with dataset "property type"
+  ✓ a class that uses float fails on the line of the first use with dataset "return type"
+  ✓ a class that uses float fails on the line of the first use with dataset "literal"
+  ✓ a class that uses float fails on the line of the first use with dataset "cast"
+  ✓ a class that uses float fails on the line of the first use with dataset "conversion function"
+  ✓ a class that uses float fails on the line of the first use with dataset "conversion function in a switch case"
+  ✓ a class that uses float fails on the line of the first use with dataset "imported alias of a conversion function"
+  ✓ a class that uses float fails on the line of the first use with dataset "use after a suppressed use"
+  ✓ a class that uses float fails on the line of the first use with dataset "union with an intersection group"
+  ✓ a class that uses float fails on the line of the first use with dataset "first of two classes in one file"
+  ✓ a class that uses float fails on the line of the first use with dataset "attribute of the class"
+  ✓ a class passes when only a later class of its file uses float
+  ✓ a class fails the positive expectation when only a later class of its file uses float
+  ✓ a class passes when only a later class on its line uses float
+  ✓ a class fails the positive expectation when only a later class on its line uses float
+  ✓ a class that calls a function of its own namespace with a conversion name passes with dataset "declared in the namespace"
+  ✓ a class that calls a function of its own namespace with a conversion name passes with dataset "imported from a namespace"
+  ✓ a class with only suppressed uses passes
+  ✓ a namespace without float passes
+  ✓ a class that uses float passes the positive expectation with dataset "property type"
+  ✓ a class that uses float passes the positive expectation with dataset "return type"
+  ✓ a class that uses float passes the positive expectation with dataset "literal"
+  ✓ a class that uses float passes the positive expectation with dataset "cast"
+  ✓ a class that uses float passes the positive expectation with dataset "conversion function"
+  ✓ a class that uses float passes the positive expectation with dataset "conversion function in a switch case"
+  ✓ a class that uses float passes the positive expectation with dataset "imported alias of a conversion function"
+  ✓ a class that uses float passes the positive expectation with dataset "use after a suppressed use"
+  ✓ a class that uses float passes the positive expectation with dataset "union with an intersection group"
+  ✓ a class that uses float passes the positive expectation with dataset "first of two classes in one file"
+  ✓ a class that uses float passes the positive expectation with dataset "attribute of the class"
+  ✓ a class without float fails the positive expectation
 
    PASS  Tests\Features\Expect\toUseStrictEquality
   ✓ missing strict equality
@@ -2324,6 +2388,11 @@
   ✓ encode() and decode() → it lists a branch whose name is not valid UTF-8
   ✓ legacy schema → it reads a graph of the previous schema without unescaping its strings
   ✓ legacy schema → it rebuilds a graph of an unknown schema but still lists its branches
+  ✓ co-located frontend test files → it does not treat co-located frontend test files as Inertia page components with dataset "page .test.ts"
+  ✓ co-located frontend test files → it does not treat co-located frontend test files as Inertia page components with dataset "page .spec.tsx"
+  ✓ co-located frontend test files → it does not treat co-located frontend test files as Inertia page components with dataset "page under __tests__"
+  ✓ co-located frontend test files → it does not warn about Vite resolution when a co-located frontend test file changes
+  ✓ co-located frontend test files → it still selects tests when a frontend test file is explicitly recorded in jsFileToComponents
 
    PASS  Tests\Unit\Plugins\Tia\IsEnabledForRun
   ✓ does not throw when an integer --random-order-seed is passed as a separate argv element
@@ -2333,12 +2402,28 @@
   ✓ locally configured tia stays off when CI is detected with ('GITHUB_ACTIONS')
 
    PASS  Tests\Unit\Plugins\Tia\JsModuleGraph
+  ✓ it does not reuse a module graph cached before test files were excluded
   ✓ it accepts a page directory candidate only when every segment matches the casing on disk with dataset "exact"
   ✓ it accepts a page directory candidate only when every segment matches the casing on disk with dataset "wrong leaf"
   ✓ it accepts a page directory candidate only when every segment matches the casing on disk with dataset "wrong parent"
   ✓ it accepts a page directory candidate only when every segment matches the casing on disk with dataset "absent"
   ✓ it resolves the pages directory with the casing it has on disk
   ✓ it fingerprints a project whose js tree holds a directory it cannot open
+  ✓ it does not treat frontend test files as Inertia pages when discovering the pages directory
+  ✓ it classifies frontend test paths accurately across separators and lookalikes with dataset "co-located .test.js"
+  ✓ it classifies frontend test paths accurately across separators and lookalikes with dataset "co-located .spec.tsx"
+  ✓ it classifies frontend test paths accurately across separators and lookalikes with dataset "declaration test file"
+  ✓ it classifies frontend test paths accurately across separators and lookalikes with dataset "snapshot test file"
+  ✓ it classifies frontend test paths accurately across separators and lookalikes with dataset "__tests__ directory"
+  ✓ it classifies frontend test paths accurately across separators and lookalikes with dataset "Windows .test.js"
+  ✓ it classifies frontend test paths accurately across separators and lookalikes with dataset "Windows __tests__"
+  ✓ it classifies frontend test paths accurately across separators and lookalikes with dataset "test.js"
+  ✓ it classifies frontend test paths accurately across separators and lookalikes with dataset "spec.ts"
+  ✓ it classifies frontend test paths accurately across separators and lookalikes with dataset "Pages/Test.vue"
+  ✓ it classifies frontend test paths accurately across separators and lookalikes with dataset "my__tests__ prefix"
+  ✓ it classifies frontend test paths accurately across separators and lookalikes with dataset "__tests__extra suffix"
+  ✓ it classifies frontend test paths accurately across separators and lookalikes with dataset "dot-test directory"
+  ✓ it classifies frontend test paths accurately across separators and lookalikes with dataset "bare __tests__ filename"
 
    PASS  Tests\Unit\Plugins\Tia\Lockfiles\PackageLock
   ✓ it applies only to package-lock.json
@@ -2615,7 +2700,11 @@
   ✓ it finds no rolldown when neither rolldown nor vite/rolldown resolves
   - it bundles a script setup component that mentions export default in a comment → rolldown is not resolvable.
   - it bundles a generic component whose script tag holds a closing angle bracket → rolldown is not resolvable.
+  ✓ it excludes frontend test files and __tests__ directories when listing Inertia page files
   - it bundles pages that import assets with Vite suffixes or from the public directory → rolldown is not resolvable.
+  - it tracks a newly added test-named module imported by an Inertia page with dataset "Laravel" → rolldown is not resolvable.
+  - it tracks a newly added test-named module imported by an Inertia page with dataset "Symfony" → rolldown is not resolvable.
+  - it tracks a newly added test-named module imported by an Inertia page with dataset "Symfony without js directory" → rolldown is not resolvable.
 
    PASS  Tests\Unit\Plugins\Tia\WatchPatterns
   ✓ it keeps the built-in fallbacks enabled by default
@@ -2642,6 +2731,30 @@
   ✓ it keeps read capture off when globs are added afterwards
   ✓ it captures reads again on reset
   ✓ it does not change the default watch fallbacks of an excluded read
+  ✓ it excludes co-located frontend test files from Inertia and Livewire default watches with dataset "co-located .test.js"
+  ✓ it excludes co-located frontend test files from Inertia and Livewire default watches with dataset "co-located .test.ts"
+  ✓ it excludes co-located frontend test files from Inertia and Livewire default watches with dataset "co-located .spec.tsx"
+  ✓ it excludes co-located frontend test files from Inertia and Livewire default watches with dataset "page .test.ts"
+  ✓ it excludes co-located frontend test files from Inertia and Livewire default watches with dataset "__tests__ directory"
+  ✓ it excludes co-located frontend test files from Inertia and Livewire default watches with dataset "nested __tests__ directory"
+  ✓ it excludes co-located frontend test files from Browser and Symfony default watches with dataset "browser .test.js"
+  ✓ it excludes co-located frontend test files from Browser and Symfony default watches with dataset "browser .spec.ts"
+  ✓ it excludes co-located frontend test files from Browser and Symfony default watches with dataset "browser __tests__"
+  ✓ it excludes co-located frontend test files from Browser and Symfony default watches with dataset "symfony .test.js"
+  ✓ it excludes co-located frontend test files from Browser and Symfony default watches with dataset "symfony .spec.ts"
+  ✓ it excludes co-located frontend test files from Browser and Symfony default watches with dataset "symfony __tests__"
+  ✓ it keeps watching non-test frontend files with similar names with dataset "test.js"
+  ✓ it keeps watching non-test frontend files with similar names with dataset "spec.ts"
+  ✓ it keeps watching non-test frontend files with similar names with dataset "contest.js"
+  ✓ it keeps watching non-test frontend files with similar names with dataset "Pages/Test.vue"
+  ✓ it keeps watching non-test frontend files with similar names with dataset "prefix before __tests__"
+  ✓ it keeps watching non-test frontend files with similar names with dataset "suffix after __tests__"
+  ✓ it keeps watching non-test frontend files with similar names with dataset "dot-test directory name"
+  ✓ it still honors explicit custom watches targeting frontend test files
+  ✓ it does not select the PHP suite when a co-located frontend test file changes with dataset "co-located .test.js"
+  ✓ it does not select the PHP suite when a co-located frontend test file changes with dataset "co-located .spec.ts"
+  ✓ it does not select the PHP suite when a co-located frontend test file changes with dataset "page .test.ts"
+  ✓ it does not select the PHP suite when a co-located frontend test file changes with dataset "__tests__ directory"
 
    PASS  Tests\Unit\Plugins\Tia\WorkerToken
   ✓ prefers the per-process UNIQUE_TEST_TOKEN over the per-slot TEST_TOKEN, so two workers recycled into the same slot get different tokens
@@ -2713,6 +2826,23 @@
    PASS  Tests\Unit\Support\ExceptionTrace
   ✓ it ensures the given closures reports the correct class name
   ✓ it ensures the given closures reports the correct class name and suggests the [pest()] function
+
+   PASS  Tests\Unit\Support\FloatUsage
+  ✓ it ignores a function that a namespaced group import names floatval
+  ✓ it finds a call through a global alias
+  ✓ it finds float next to an intersection group on either side
+  ✓ it finds a float type after an attribute
+  ✓ it finds a float property that declares no visibility
+  ✓ it finds a float return type of each kind of function
+  ✓ it ignores a constant with the name FLOAT after a colon
+  ✓ it ignores a function that a namespaced import names floatval
+  ✓ it finds a conversion function that a global import names
+  ✓ it ignores a qualified call to a namespaced function with a conversion name
+  ✓ it reads a function import inside a mixed group import
+  ✓ it keeps a function import inside the namespace block that declares it
+  ✓ it drops the function imports of a namespace at the next namespace
+  ✓ it finds the declaration with the namespace of the object when two classes share a short name on one line with dataset "the class with float"
+  ✓ it finds the declaration with the namespace of the object when two classes share a short name on one line with dataset "the class without float"
 
    PASS  Tests\Unit\Support\Git
   ✓ it raises a timed out command instead of answering with ('result')
@@ -3011,4 +3141,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 48 skipped, 2255 passed (4894 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 51 skipped, 2376 passed (5092 assertions)

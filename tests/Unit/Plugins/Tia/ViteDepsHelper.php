@@ -1,9 +1,12 @@
 <?php
 
 use Pest\Plugins\Tia\Graph;
+use Pest\Plugins\Tia\JsModuleGraph;
+use Pest\Plugins\Tia\Storage;
 use Symfony\Component\Process\Exception\ProcessFailedException;
 use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
+use Tests\Fixtures\Tia\Project;
 
 function tiaViteHelperPath(): string
 {
@@ -918,6 +921,56 @@ it('bundles a generic component whose script tag holds a closing angle bracket',
         ]);
 });
 
+it('excludes frontend test files and __tests__ directories when listing Inertia page files', function (): void {
+    $root = rtrim(sys_get_temp_dir(), '/\\').'/pest-tia-list-pages-'.bin2hex(random_bytes(6));
+
+    $files = [
+        'resources/js/Pages/Dashboard.vue',
+        'resources/js/Pages/Test.vue',
+        'resources/js/Pages/my__tests__/RealPage.ts',
+        'resources/js/Pages/Dashboard.test.ts',
+        'resources/js/Pages/Settings.spec.tsx',
+        'resources/js/Pages/__tests__/Helper.js',
+    ];
+
+    try {
+        mkdir($root.'/resources/js/Pages/__tests__', 0755, true);
+        mkdir($root.'/resources/js/Pages/my__tests__', 0755, true);
+        $root = realpath($root) ?: $root;
+
+        foreach ($files as $file) {
+            file_put_contents($root.'/'.$file, "export default {}\n");
+        }
+
+        $helperJson = tiaJson(tiaViteHelperPath());
+        $pagesDir = str_replace('\\', '/', $root.'/resources/js/Pages');
+        $pagesDirJson = tiaJson($pagesDir);
+        $script = <<<JS
+        import { pathToFileURL } from 'node:url'
+        const { listPageFiles } = await import(pathToFileURL({$helperJson}).href)
+        const files = (await listPageFiles({$pagesDirJson})).map((f) => f.replaceAll('\\\\', '/')).sort()
+        process.stdout.write(JSON.stringify(files))
+        JS;
+
+        $process = new Process(['node', '--input-type=module', '-e', $script]);
+        $process->run();
+    } finally {
+        foreach ($files as $file) {
+            @unlink($root.'/'.$file);
+        }
+        foreach (['resources/js/Pages/__tests__', 'resources/js/Pages/my__tests__', 'resources/js/Pages', 'resources/js', 'resources', ''] as $dir) {
+            @rmdir($root.($dir === '' ? '' : '/'.$dir));
+        }
+    }
+
+    expect($process->getExitCode())->toBe(0, $process->getErrorOutput())
+        ->and(json_decode($process->getOutput(), true, flags: JSON_THROW_ON_ERROR))->toBe([
+            $pagesDir.'/Dashboard.vue',
+            $pagesDir.'/Test.vue',
+            $pagesDir.'/my__tests__/RealPage.ts',
+        ]);
+});
+
 it('bundles pages that import assets with Vite suffixes or from the public directory', function (): void {
     $rolldown = tiaRolldownPackageDir();
     if ($rolldown === null) {
@@ -983,3 +1036,38 @@ it('bundles pages that import assets with Vite suffixes or from the public direc
     expect($graph->affected(['public/images/brand.svg']))->toBe(['tests/Feature/LoginTest.php'])
         ->and($graph->affected(['resources/images/logo.svg']))->toBe(['tests/Feature/LoginTest.php']);
 });
+
+it('tracks a newly added test-named module imported by an Inertia page', function (string $directory): void {
+    $rolldown = tiaRolldownPackageDir();
+    if ($rolldown === null) {
+        $this->markTestSkipped('rolldown is not resolvable.');
+    }
+
+    $project = Project::withoutGit();
+
+    try {
+        mkdir($project->path('node_modules'));
+        symlink($rolldown, $project->path('node_modules/rolldown'));
+        $project->write('vite.config.js', 'export default {}');
+        $project->write($directory.'/pages/Dashboard.js', "import '../shared.test.js'");
+        $project->write($directory.'/shared.test.js', 'export const value = 1');
+
+        $graph = new Graph($project->path());
+        $graph->replaceTestInertiaComponents([
+            'tests/Feature/DashboardTest.php' => ['Dashboard'],
+            'tests/Feature/LoginTest.php' => ['Login'],
+        ]);
+
+        expect($graph->affected([$directory.'/shared.test.js']))->toBe(['tests/Feature/DashboardTest.php'])
+            ->and(JsModuleGraph::buildStrict($project->path()))->toMatchArray([
+                $directory.'/shared.test.js' => ['Dashboard'],
+            ]);
+    } finally {
+        Storage::purge($project->path());
+        Project::destroyAll();
+    }
+})->with([
+    'Laravel' => ['resources/js'],
+    'Symfony' => ['assets/js'],
+    'Symfony without js directory' => ['assets'],
+]);

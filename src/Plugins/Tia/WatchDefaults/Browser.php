@@ -25,7 +25,7 @@ final readonly class Browser implements WatchDefault
         $browserTargets = self::detectBrowserTestTargets($projectRoot, $testPath);
 
         $globs = [
-            'resources/js/** !*.php',
+            'resources/js/** !*.php !*.test.* !*.spec.* !**/__tests__/**',
             'resources/css/** !*.php',
             'public/hot !*.php',
             'public/** !*.php',

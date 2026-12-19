@@ -435,11 +435,14 @@ final class WatchPatterns
             $c = $pattern[$i];
 
             if ($c === '*' && isset($pattern[$i + 1]) && $pattern[$i + 1] === '*') {
-                $regex .= '.*';
+                $atSegmentStart = $i === 0 || $pattern[$i - 1] === '/';
                 $i += 2;
 
                 if (isset($pattern[$i]) && $pattern[$i] === '/') {
+                    $regex .= $atSegmentStart ? '(?:.*/)?' : '.*';
                     $i++;
+                } else {
+                    $regex .= '.*';
                 }
             } elseif ($c === '*') {
                 $regex .= '[^/]*';
