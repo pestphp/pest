@@ -959,7 +959,7 @@ final class Expectation
             $message = "Failed asserting that {$value} is snake_case.";
         }
 
-        Assert::assertTrue((bool) preg_match('/^[\p{Ll}_]+$/u', $value), $message);
+        Assert::assertTrue((bool) preg_match('/^[\p{Ll}_][\p{Ll}\p{Nd}_]*$/u', $value), $message);
 
         return $this;
     }
@@ -975,7 +975,7 @@ final class Expectation
             $message = "Failed asserting that {$value} is kebab-case.";
         }
 
-        Assert::assertTrue((bool) preg_match('/^[\p{Ll}-]+$/u', $value), $message);
+        Assert::assertTrue((bool) preg_match('/^[\p{Ll}-][\p{Ll}\p{Nd}-]*$/u', $value), $message);
 
         return $this;
     }
@@ -991,7 +991,7 @@ final class Expectation
             $message = "Failed asserting that {$value} is camelCase.";
         }
 
-        Assert::assertTrue((bool) preg_match('/^\p{Ll}[\p{Ll}\p{Lu}]+$/u', $value), $message);
+        Assert::assertTrue((bool) preg_match('/^\p{Ll}[\p{Ll}\p{Lu}\p{Nd}]+$/u', $value), $message);
 
         return $this;
     }
@@ -1007,7 +1007,7 @@ final class Expectation
             $message = "Failed asserting that {$value} is StudlyCase.";
         }
 
-        Assert::assertTrue((bool) preg_match('/^\p{Lu}+\p{Ll}[\p{Ll}\p{Lu}]+$/u', $value), $message);
+        Assert::assertTrue((bool) preg_match('/^\p{Lu}[\p{Lu}\p{Nd}]*\p{Ll}[\p{Ll}\p{Lu}\p{Nd}]+$/u', $value), $message);
 
         return $this;
     }
