@@ -4,6 +4,7 @@ use Pest\Plugins\Coverage as CoveragePlugin;
 use Pest\Support\Coverage;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Output\ConsoleOutput;
+use Symfony\Component\Process\Process;
 
 it('has plugin')->assertTrue(class_exists(CoveragePlugin::class));
 
@@ -21,10 +22,14 @@ it('adds coverage if --coverage exist', function (): void {
 })->skip(! Coverage::isAvailable() || ! function_exists('xdebug_info') || ! in_array('coverage', xdebug_info('mode'), true), 'Coverage is not available');
 
 it('gives each process its own coverage report path', function (): void {
-    $path = fn (): string => (string) shell_exec(escapeshellarg(PHP_BINARY).' -r '.escapeshellarg('require "vendor/autoload.php"; echo Pest\Support\Coverage::getPath();'));
+    $process = new Process(
+        [PHP_BINARY, '-r', 'require "vendor/autoload.php"; echo Pest\Support\Coverage::getPath();'],
+        dirname(__DIR__, 2),
+    );
+    $childPath = $process->mustRun()->getOutput();
 
-    expect($path())->not->toBe($path())
-        ->and($path())->toStartWith(Coverage::getTempDirectory());
+    expect($childPath)->toStartWith(Coverage::getTempDirectory())
+        ->not->toBe(Coverage::getPath());
 });
 
 it('adds coverage if --min exist', function (): void {
