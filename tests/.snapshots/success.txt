@@ -1081,6 +1081,7 @@
    PASS  Tests\Features\Expect\toHavePrivateMethodsBesides
   ✓ pass
   ✓ failures
+  ✓ failures point at the line of a static method
 
    PASS  Tests\Features\Expect\toHaveProperties
   ✓ pass
@@ -1103,10 +1104,12 @@
    PASS  Tests\Features\Expect\toHaveProtectedMethodsBesides
   ✓ pass
   ✓ failures
+  ✓ failures point at the line of a static method
 
    PASS  Tests\Features\Expect\toHavePublicMethodsBesides
   ✓ pass
   ✓ failures
+  ✓ failures point at the line of a static method
 
    PASS  Tests\Features\Expect\toHaveSameSize
   ✓ failures with wrong type
@@ -3148,4 +3151,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 53 skipped, 2379 passed (5104 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 53 skipped, 2382 passed (5110 assertions)
