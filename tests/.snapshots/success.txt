@@ -1249,6 +1249,40 @@
   ✓ it can handle a non-defined exception
   ✓ it can handle a class not found Error
 
+   PASS  Tests\Features\Expect\toUseFloat
+  ✓ a class without float passes
+  ✓ a class that uses float fails on the line of the first use with dataset "property type"
+  ✓ a class that uses float fails on the line of the first use with dataset "return type"
+  ✓ a class that uses float fails on the line of the first use with dataset "literal"
+  ✓ a class that uses float fails on the line of the first use with dataset "cast"
+  ✓ a class that uses float fails on the line of the first use with dataset "conversion function"
+  ✓ a class that uses float fails on the line of the first use with dataset "conversion function in a switch case"
+  ✓ a class that uses float fails on the line of the first use with dataset "imported alias of a conversion function"
+  ✓ a class that uses float fails on the line of the first use with dataset "use after a suppressed use"
+  ✓ a class that uses float fails on the line of the first use with dataset "union with an intersection group"
+  ✓ a class that uses float fails on the line of the first use with dataset "first of two classes in one file"
+  ✓ a class that uses float fails on the line of the first use with dataset "attribute of the class"
+  ✓ a class passes when only a later class of its file uses float
+  ✓ a class fails the positive expectation when only a later class of its file uses float
+  ✓ a class passes when only a later class on its line uses float
+  ✓ a class fails the positive expectation when only a later class on its line uses float
+  ✓ a class that calls a function of its own namespace with a conversion name passes with dataset "declared in the namespace"
+  ✓ a class that calls a function of its own namespace with a conversion name passes with dataset "imported from a namespace"
+  ✓ a class with only suppressed uses passes
+  ✓ a namespace without float passes
+  ✓ a class that uses float passes the positive expectation with dataset "property type"
+  ✓ a class that uses float passes the positive expectation with dataset "return type"
+  ✓ a class that uses float passes the positive expectation with dataset "literal"
+  ✓ a class that uses float passes the positive expectation with dataset "cast"
+  ✓ a class that uses float passes the positive expectation with dataset "conversion function"
+  ✓ a class that uses float passes the positive expectation with dataset "conversion function in a switch case"
+  ✓ a class that uses float passes the positive expectation with dataset "imported alias of a conversion function"
+  ✓ a class that uses float passes the positive expectation with dataset "use after a suppressed use"
+  ✓ a class that uses float passes the positive expectation with dataset "union with an intersection group"
+  ✓ a class that uses float passes the positive expectation with dataset "first of two classes in one file"
+  ✓ a class that uses float passes the positive expectation with dataset "attribute of the class"
+  ✓ a class without float fails the positive expectation
+
    PASS  Tests\Features\Expect\toUseStrictEquality
   ✓ missing strict equality
   ✓ has strict equality
@@ -2744,6 +2778,23 @@
   ✓ it ensures the given closures reports the correct class name
   ✓ it ensures the given closures reports the correct class name and suggests the [pest()] function
 
+   PASS  Tests\Unit\Support\FloatUsage
+  ✓ it ignores a function that a namespaced group import names floatval
+  ✓ it finds a call through a global alias
+  ✓ it finds float next to an intersection group on either side
+  ✓ it finds a float type after an attribute
+  ✓ it finds a float property that declares no visibility
+  ✓ it finds a float return type of each kind of function
+  ✓ it ignores a constant with the name FLOAT after a colon
+  ✓ it ignores a function that a namespaced import names floatval
+  ✓ it finds a conversion function that a global import names
+  ✓ it ignores a qualified call to a namespaced function with a conversion name
+  ✓ it reads a function import inside a mixed group import
+  ✓ it keeps a function import inside the namespace block that declares it
+  ✓ it drops the function imports of a namespace at the next namespace
+  ✓ it finds the declaration with the namespace of the object when two classes share a short name on one line with dataset "the class with float"
+  ✓ it finds the declaration with the namespace of the object when two classes share a short name on one line with dataset "the class without float"
+
    PASS  Tests\Unit\Support\Git
   ✓ it raises a timed out command instead of answering with ('result')
   ✓ it raises a timed out command instead of answering with ('raw')
@@ -3039,4 +3090,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 48 skipped, 2281 passed (4954 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 48 skipped, 2328 passed (5029 assertions)
