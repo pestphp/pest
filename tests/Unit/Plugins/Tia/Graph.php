@@ -6,7 +6,10 @@ use Pest\Plugins\Tia\Graph;
 use Pest\Plugins\Tia\WatchDefaults\Laravel;
 use Pest\Plugins\Tia\WatchPatterns;
 use Pest\Support\Container;
+use Pest\Support\View;
 use PHPUnit\Framework\TestStatus\TestStatus;
+use Symfony\Component\Console\Output\BufferedOutput;
+use Symfony\Component\Console\Output\OutputInterface;
 
 describe('shouldRerunStatus()', function (): void {
     it('re-runs failures and errors, replays successes', function (): void {
@@ -484,5 +487,69 @@ describe('legacy schema', function (): void {
     it('rebuilds a graph of an unknown schema but still lists its branches', function (): void {
         expect(Graph::decode('{"schema":99}', sys_get_temp_dir()))->toBeNull()
             ->and(Graph::branchesIn('{"schema":99,"baselines":{"master":{}}}'))->toBe(['master']);
+    });
+});
+
+describe('co-located frontend test files', function (): void {
+    it('does not treat co-located frontend test files as Inertia page components', function (string $path): void {
+        $graph = new Graph(sys_get_temp_dir());
+        $component = new ReflectionMethod(Graph::class, 'componentForInertiaPage')->invoke($graph, $path);
+
+        expect($component)->toBeNull();
+    })->with([
+        'page .test.ts' => ['resources/js/Pages/Dashboard.test.ts'],
+        'page .spec.tsx' => ['resources/js/pages/Settings.spec.tsx'],
+        'page under __tests__' => ['resources/js/Pages/__tests__/Dashboard.vue'],
+    ]);
+
+    it('does not warn about Vite resolution when a co-located frontend test file changes', function (): void {
+        $root = rtrim(sys_get_temp_dir(), '/\\').'/pest-tia-js-test-'.bin2hex(random_bytes(4));
+        $viewOutput = new ReflectionProperty(View::class, 'output');
+        $previousOutput = $viewOutput->isInitialized() ? $viewOutput->getValue() : null;
+        $output = new BufferedOutput;
+        $obLevel = ob_get_level();
+
+        try {
+            mkdir($root.'/resources/js/lib', 0755, true);
+            file_put_contents($root.'/resources/js/lib/sidebarBenefit.test.js', "export {}\n");
+
+            $watchPatterns = new WatchPatterns;
+            Container::getInstance()->add(WatchPatterns::class, $watchPatterns);
+
+            $graph = new Graph($root);
+            $graph->link('tests/Feature/DashboardTest.php', 'app/Http/Controllers/DashboardController.php');
+            $graph->replaceTestInertiaComponents(['tests/Feature/DashboardTest.php' => ['Dashboard']]);
+
+            View::renderUsing($output);
+
+            $affected = $graph->affected(['resources/js/lib/sidebarBenefit.test.js']);
+        } finally {
+            while (ob_get_level() > $obLevel) {
+                ob_end_clean();
+            }
+
+            if ($previousOutput instanceof OutputInterface) {
+                View::renderUsing($previousOutput);
+            }
+
+            @unlink($root.'/resources/js/lib/sidebarBenefit.test.js');
+            @rmdir($root.'/resources/js/lib');
+            @rmdir($root.'/resources/js');
+            @rmdir($root.'/resources');
+            @rmdir($root);
+            Container::getInstance()->add(WatchPatterns::class, new WatchPatterns);
+        }
+
+        expect($affected)->toBeEmpty()
+            ->and($output->fetch())->toBeEmpty();
+    });
+
+    it('still selects tests when a frontend test file is explicitly recorded in jsFileToComponents', function (): void {
+        $graph = new Graph(sys_get_temp_dir());
+        $graph->link('tests/Feature/DashboardTest.php', 'app/Http/Controllers/DashboardController.php');
+        $graph->replaceTestInertiaComponents(['tests/Feature/DashboardTest.php' => ['Dashboard']]);
+        $graph->replaceJsFileToComponents(['resources/js/lib/shared.test.js' => ['Dashboard']]);
+
+        expect($graph->affected(['resources/js/lib/shared.test.js']))->toBe(['tests/Feature/DashboardTest.php']);
     });
 });

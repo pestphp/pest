@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Pest\Plugins\Tia\JsModuleGraph;
+use Pest\Plugins\Tia\Storage;
 
 function tiaJsModuleGraphCall(string $method, mixed ...$arguments): mixed
 {
@@ -50,7 +51,21 @@ beforeEach(function (): void {
 });
 
 afterEach(function (): void {
+    Storage::purge($this->projectRoot);
     tiaJsModuleGraphRemove($this->projectRoot);
+});
+
+it('does not reuse a module graph cached before test files were excluded', function (): void {
+    $fingerprint = tiaJsModuleGraphCall('fingerprint', $this->projectRoot);
+    $graph = ['resources/js/testOnlyHelper.js' => ['Dashboard.spec']];
+    tiaJsModuleGraphCall('writeCache', $this->projectRoot, $fingerprint, $graph);
+
+    expect(JsModuleGraph::buildStrict($this->projectRoot))->toBe($graph);
+
+    $path = tiaJsModuleGraphCall('cachePath', $this->projectRoot);
+    file_put_contents($path, json_encode(['fingerprint' => $fingerprint, 'graph' => $graph]));
+
+    expect(JsModuleGraph::buildStrict($this->projectRoot))->toBeNull();
 });
 
 it('accepts a page directory candidate only when every segment matches the casing on disk', function (string $candidate, bool $expected): void {
@@ -84,3 +99,32 @@ it('fingerprints a project whose js tree holds a directory it cannot open', func
 
     expect(tiaJsModuleGraphCall('fingerprint', $this->projectRoot))->toBeString();
 });
+
+it('does not treat frontend test files as Inertia pages when discovering the pages directory', function (): void {
+    @unlink($this->projectRoot.'/resources/js/pages/Dashboard.vue');
+    mkdir($this->projectRoot.'/resources/js/pages/__tests__', 0755, true);
+    file_put_contents($this->projectRoot.'/resources/js/pages/Dashboard.test.ts', "export {}\n");
+    file_put_contents($this->projectRoot.'/resources/js/pages/Settings.spec.js', "export {}\n");
+    file_put_contents($this->projectRoot.'/resources/js/pages/__tests__/Helper.ts', "export {}\n");
+
+    expect(tiaJsModuleGraphCall('firstExistingPagesDir', $this->projectRoot))->toBeNull();
+});
+
+it('classifies frontend test paths accurately across separators and lookalikes', function (string $path, bool $expected): void {
+    expect(JsModuleGraph::isTestPath($path))->toBe($expected);
+})->with([
+    'co-located .test.js' => ['resources/js/lib/sidebarBenefit.test.js', true],
+    'co-located .spec.tsx' => ['resources/js/components/Button.spec.tsx', true],
+    'declaration test file' => ['resources/js/lib/types.test.d.ts', true],
+    'snapshot test file' => ['resources/js/lib/widget.test.js.snap', true],
+    '__tests__ directory' => ['resources/js/__tests__/helper.ts', true],
+    'Windows .test.js' => ['resources\\js\\lib\\sidebarBenefit.test.js', true],
+    'Windows __tests__' => ['resources\\js\\__tests__\\helper.ts', true],
+    'test.js' => ['resources/js/test.js', false],
+    'spec.ts' => ['resources/js/spec.ts', false],
+    'Pages/Test.vue' => ['resources/js/Pages/Test.vue', false],
+    'my__tests__ prefix' => ['resources/js/my__tests__/Page.vue', false],
+    '__tests__extra suffix' => ['resources/js/__tests__extra/Page.vue', false],
+    'dot-test directory' => ['resources/js/components/foo.test/bar.js', false],
+    'bare __tests__ filename' => ['resources/js/__tests__', false],
+]);

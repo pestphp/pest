@@ -312,7 +312,8 @@ final class Graph
             if (isset($this->jsFileToComponents[$rel])) {
                 continue;
             }
-            if (! str_starts_with($rel, 'resources/js/')) {
+            $excludedSymfonyAsset = str_starts_with($rel, 'assets/') && JsModuleGraph::isTestPath($rel);
+            if (! str_starts_with($rel, 'resources/js/') && ! $excludedSymfonyAsset) {
                 continue;
             }
             $newJsFiles[] = $rel;
@@ -351,11 +352,17 @@ final class Graph
         $freshMap = JsModuleGraph::buildStrict($this->projectRoot);
 
         if ($freshMap === null) {
+            $fallbackFiles = array_filter($newJsFiles, static fn (string $rel): bool => ! JsModuleGraph::isTestPath($rel));
+
+            if ($fallbackFiles === []) {
+                return;
+            }
+
             View::render('components.badge', [
                 'type' => 'WARN',
                 'content' => sprintf(
                     'Vite resolver unavailable — falling back to watch pattern for %d new JS file(s).',
-                    count($newJsFiles),
+                    count($fallbackFiles),
                 ),
             ]);
 
@@ -1528,6 +1535,10 @@ final class Graph
 
     private function componentForInertiaPage(string $rel): ?string
     {
+        if (JsModuleGraph::isTestPath($rel)) {
+            return null;
+        }
+
         foreach (['resources/js/Pages/', 'resources/js/pages/'] as $prefix) {
             if (! str_starts_with($rel, $prefix)) {
                 continue;

@@ -21,7 +21,7 @@ final readonly class Inertia implements WatchDefault
     public function defaults(string $projectRoot, string $testPath): array
     {
         return [
-            'resources/js/** !*.php' => [$testPath],
+            'resources/js/** !*.php !*.test.* !*.spec.* !**/__tests__/**' => [$testPath],
         ];
     }
 }
