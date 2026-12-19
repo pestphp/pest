@@ -69,9 +69,9 @@ final class Coverage
         return (new Runtime)->hasXdebug();
     }
 
-    public static function report(OutputInterface $output, bool $compact = false, bool $showOnlyCovered = false): float
+    public static function report(OutputInterface $output, string $reportPath, bool $compact = false, bool $showOnlyCovered = false): float
     {
-        if (! file_exists($reportPath = self::getPath())) {
+        if (! file_exists($reportPath)) {
             if (self::usingXdebug()) {
                 $output->writeln(
                     "  <fg=black;bg=yellow;options=bold> WARN </> Unable to get coverage using Xdebug. Did you set <href=https://xdebug.org/docs/code_coverage#mode>Xdebug's coverage mode</>?</>",
@@ -87,7 +87,6 @@ final class Coverage
 
         /** @var CodeCoverage $codeCoverage */
         $codeCoverage = require $reportPath;
-        unlink($reportPath);
 
         return self::render($codeCoverage, $output, $compact, $showOnlyCovered);
     }
