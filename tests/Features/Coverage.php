@@ -21,7 +21,7 @@ it('adds coverage if --coverage exist', function (): void {
 })->skip(! Coverage::isAvailable() || ! function_exists('xdebug_info') || ! in_array('coverage', xdebug_info('mode'), true), 'Coverage is not available');
 
 it('gives each process its own coverage report path', function (): void {
-    $path = fn (): string => (string) shell_exec(escapeshellarg(PHP_BINARY).' -r '.escapeshellarg('require "vendor/autoload.php"; echo Pest\Support\Coverage::getPath();'));
+    $path = fn (): string => (string) shell_exec(escapeshellarg(PHP_BINARY).' -r '.escapeshellarg("require 'vendor/autoload.php'; echo Pest\\Support\\Coverage::getPath();"));
 
     expect($path())->not->toBe($path())
         ->and($path())->toStartWith(Coverage::getTempDirectory());
