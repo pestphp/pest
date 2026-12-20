@@ -2367,6 +2367,12 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
 
         $recordsEdges = $complete && ($markKnownTestFiles || $this->recordingActive);
 
+        try {
+            $affectedSinceRecording = $recordsEdges ? [] : $this->testFilesAffectedSinceRecording($graph, $projectRoot);
+        } catch (TiaGitFailed|GitTimedOut) {
+            return;
+        }
+
         foreach ($results as $testId => $result) {
             $file = $result['file'] ?? null;
 
@@ -2379,6 +2385,10 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
             }
 
             if (! $recordsEdges && (! is_string($file) || ! $graph->knowsTest($file))) {
+                continue;
+            }
+
+            if (is_string($file) && isset($affectedSinceRecording[$this->projectRelativeTestFile($file) ?? ''])) {
                 continue;
             }
 
@@ -2406,6 +2416,22 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
 
         $this->saveGraph($graph);
         $collector->reset();
+    }
+
+    /**
+     * @return array<string, true>
+     */
+    private function testFilesAffectedSinceRecording(Graph $graph, string $projectRoot): array
+    {
+        $changedFiles = new ChangedFiles($projectRoot);
+
+        [$changed] = $changedFiles->changedSinceLastRun(
+            $changedFiles->since($graph->recordedAtSha($this->branch)) ?? [],
+            ExternalSources::ignoredInputs($projectRoot, $this->originalArguments),
+            $graph->lastRunTree($this->branch),
+        );
+
+        return $changed === [] ? [] : array_fill_keys($graph->affected($changed), true);
     }
 
     private function resolveFailedTestFile(string $testId): ?string
