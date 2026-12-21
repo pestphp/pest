@@ -107,14 +107,13 @@ final class DatasetsRepository
             $datasetValues[] = $values;
         }
 
-        foreach (array_count_values($datasetDescriptions) as $descriptionToCheck => $count) {
-            if ($count > 1) {
-                $index = 1;
-                foreach ($datasetDescriptions as $i => $datasetDescription) {
-                    if ($datasetDescription === $descriptionToCheck) {
-                        $datasetDescriptions[$i] .= sprintf(' #%d', $index++);
-                    }
-                }
+        $descriptionCounts = array_count_values($datasetDescriptions);
+        $descriptionIndexes = [];
+
+        foreach ($datasetDescriptions as $i => $datasetDescription) {
+            if ($descriptionCounts[$datasetDescription] > 1) {
+                $descriptionIndexes[$datasetDescription] = ($descriptionIndexes[$datasetDescription] ?? 0) + 1;
+                $datasetDescriptions[$i] .= sprintf(' #%d', $descriptionIndexes[$datasetDescription]);
             }
         }
 

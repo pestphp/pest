@@ -26,6 +26,21 @@ it('show the actual dataset of non-named datasets in their description', functio
         ->and($descriptions[1])->toBe('([2])');
 });
 
+it('numbers duplicate dataset descriptions in their original order', function (): void {
+    $datasets = DatasetsRepository::resolve([
+        [1, 2, 1, 3, 2, 1],
+    ], __FILE__);
+
+    expect($datasets)->toBe([
+        '(1) #1' => [1],
+        '(2) #1' => [2],
+        '(1) #2' => [1],
+        '(3)' => [3],
+        '(2) #2' => [2],
+        '(1) #3' => [1],
+    ]);
+});
+
 it('show only the names of multiple named datasets in their description', function (): void {
     $descriptions = array_keys(DatasetsRepository::resolve([
         [
