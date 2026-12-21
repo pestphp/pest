@@ -7,6 +7,7 @@ namespace Pest;
 use NunoMaduro\Collision\Writer;
 use Pest\Exceptions\TestDescriptionMissing;
 use Pest\Support\Container;
+use PHPUnit\Runner\ShutdownHandler;
 use Symfony\Component\Console\Output\ConsoleOutput;
 use Symfony\Component\Console\Output\OutputInterface;
 use Throwable;
@@ -25,6 +26,8 @@ final readonly class Panic
         if ($throwable instanceof TestDescriptionMissing && ! is_null($previous = $throwable->getPrevious())) {
             $throwable = $previous;
         }
+
+        ShutdownHandler::doNotReportPrematureEnd();
 
         $panic = new self($throwable);
 

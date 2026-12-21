@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Pest;
 
+use PHPUnit\TestRunner\TestResult\Facade;
 use PHPUnit\TestRunner\TestResult\TestResult;
 use PHPUnit\TextUI\Configuration\Configuration;
 use PHPUnit\TextUI\ShellExitCodeCalculator;
@@ -29,6 +30,6 @@ final class Result
     {
         $shell = new ShellExitCodeCalculator;
 
-        return $shell->calculate($configuration, $result);
+        return $shell->calculate($configuration, $result, Facade::wasInterrupted());
     }
 }

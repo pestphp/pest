@@ -2954,6 +2954,11 @@
   ✓ description
   ✓ latest description
 
+   PASS  Tests\Visual\Cache
+  ✓ runs when the cache directory of pest cannot be used with dataset "sequential"
+  ✓ runs when the cache directory of pest cannot be used with dataset "parallel"
+  ✓ parallel run passes when the test run history cannot be written
+
    PASS  Tests\Visual\Collision
   ✓ collision with ([''])
 
@@ -2973,6 +2978,7 @@
 
    PASS  Tests\Visual\JUnit
   ✓ junit output
+  ✓ junit output is well-formed when a dataset name holds invalid bytes
   ✓ junit with parallel
 
    PASS  Tests\Visual\NestedVendorDirectory
@@ -2984,6 +2990,7 @@
   ✓ parallel
   ✓ a parallel test can extend another test with same name
   ✓ parallel reports invalid datasets as failures
+  ✓ parallel prints the full name of a failed test with -v
   ✓ parallel lets extensions register event subscribers
   ✓ sets Laravel parallel flags with dataset "without database options"
   ✓ sets Laravel parallel flags with dataset "recreate databases"
@@ -3151,4 +3158,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 53 skipped, 2382 passed (5110 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 53 skipped, 2387 passed (5124 assertions)
