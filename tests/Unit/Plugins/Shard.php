@@ -1155,4 +1155,52 @@ describe('PEST_SHARD_FILE', function (): void {
         'C:/shards/shards.json',
         '\\\\server\\share\\shards.json',
     ]);
+
+    it('takes precedence over the timings file a plugin chose', function (): void {
+        Shard::useTimingsFile('mutation-shards.json');
+        putenv('PEST_SHARD_FILE=tests/.pest/browser-shards.json');
+
+        $shard = new Shard(new BufferedOutput);
+
+        expect(new ReflectionClass($shard)->getMethod('shardsPath')->invoke($shard))
+            ->toBe(TestSuite::getInstance()->rootPath.DIRECTORY_SEPARATOR.'tests/.pest/browser-shards.json');
+    });
+
+    it('falls back to the timings file a plugin chose when empty', function (): void {
+        Shard::useTimingsFile('mutation-shards.json');
+        putenv('PEST_SHARD_FILE=');
+
+        $shard = new Shard(new BufferedOutput);
+
+        expect(new ReflectionClass($shard)->getMethod('shardsPath')->invoke($shard))
+            ->toEndWith('.pest'.DIRECTORY_SEPARATOR.'mutation-shards.json');
+    });
+
+    it('shows the custom path in the update message', function (): void {
+        putenv('PEST_SHARD_FILE=tests/.pest/browser-shards.json');
+
+        $output = new BufferedOutput;
+        $shard = new Shard($output);
+
+        new ReflectionClass($shard)->getProperty('collectedTimings')->setValue(null, ['Tests\\Unit\\SuppliedTest' => 1.5]);
+
+        $shard->addOutput(0);
+
+        expect($output->fetch())->toContain('tests/.pest/browser-shards.json updated with timings for 1 test class.');
+    });
+
+    it('shows the custom path in the out of date warning', function (): void {
+        putenv('PEST_SHARD_FILE=tests/.pest/browser-shards.json');
+
+        $output = new BufferedOutput;
+        $shard = new Shard($output);
+
+        $reflection = new ReflectionClass($shard);
+        $reflection->getProperty('shard')->setValue(null, ['index' => 1, 'total' => 2, 'testsRan' => 1, 'testsCount' => 2]);
+        $reflection->getProperty('shardsOutdated')->setValue(null, true);
+
+        $shard->addOutput(0);
+
+        expect($output->fetch())->toContain('The [tests/.pest/browser-shards.json] file is out of date.');
+    });
 });

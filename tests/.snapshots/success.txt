@@ -2134,6 +2134,15 @@
   ✓ units → it gives no timings and raises no notice when the shards path is a directory
   ✓ units → it gives no timings and raises no notice when the shards file cannot be read
   ✓ units → it reports the read error of the shards file to the explicit shard option
+  ✓ PEST_SHARD_FILE → it resolves a relative path against the project root
+  ✓ PEST_SHARD_FILE → it uses an absolute path as is with ('/tmp/shards.json')
+  ✓ PEST_SHARD_FILE → it uses an absolute path as is with ('C:\shards\shards.json')
+  ✓ PEST_SHARD_FILE → it uses an absolute path as is with ('C:/shards/shards.json')
+  ✓ PEST_SHARD_FILE → it uses an absolute path as is with ('\\server\share\shards.json')
+  ✓ PEST_SHARD_FILE → it takes precedence over the timings file a plugin chose
+  ✓ PEST_SHARD_FILE → it falls back to the timings file a plugin chose when empty
+  ✓ PEST_SHARD_FILE → it shows the custom path in the update message
+  ✓ PEST_SHARD_FILE → it shows the custom path in the out of date warning
 
    PASS  Tests\Unit\Plugins\Tia\ByteSafeJson
   ✓ it round-trips keys and values that are not valid UTF-8
@@ -3148,4 +3157,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 53 skipped, 2379 passed (5104 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 53 skipped, 2388 passed (5113 assertions)

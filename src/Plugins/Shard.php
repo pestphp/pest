@@ -575,25 +575,31 @@ final class Shard implements AddsOutput, HandlesArguments, Terminable
 
     private function timingsFilename(): string
     {
-        return self::$timingsFilename ?? 'shards.json';
+        return $this->customTimingsPath() ?? self::$timingsFilename ?? 'shards.json';
+    }
+
+    private function customTimingsPath(): ?string
+    {
+        $path = getenv('PEST_SHARD_FILE');
+
+        return is_string($path) && $path !== '' ? $path : null;
     }
 
     private function relativeTimingsPath(): string
     {
-        return implode(DIRECTORY_SEPARATOR, [TestSuite::getInstance()->testPath, '.pest', $this->timingsFilename()]);
+        return $this->customTimingsPath()
+            ?? implode(DIRECTORY_SEPARATOR, [TestSuite::getInstance()->testPath, '.pest', $this->timingsFilename()]);
     }
 
     private function shardsPath(): string
     {
-        $testSuite = TestSuite::getInstance();
+        $path = $this->relativeTimingsPath();
 
-        $path = getenv('PEST_SHARD_FILE');
-
-        if (is_string($path) && $path !== '') {
-            return $this->isAbsolutePath($path) ? $path : $testSuite->rootPath.DIRECTORY_SEPARATOR.$path;
+        if ($this->isAbsolutePath($path)) {
+            return $path;
         }
 
-        return $testSuite->rootPath.DIRECTORY_SEPARATOR.$this->relativeTimingsPath();
+        return TestSuite::getInstance()->rootPath.DIRECTORY_SEPARATOR.$path;
     }
 
     private function isAbsolutePath(string $path): bool
