@@ -21,7 +21,7 @@ test('parallel', function () use ($run): void {
     $output = implode("\n", array_slice(explode("\n", (string) $output), -10));
     $profileOutput = $run('tests/Fixtures/Suites/SuccessOnly.php', '--profile');
 
-    $expected = '2 deprecated, 4 warnings, 5 incomplete, 3 notices, 40 todos, 45 skipped, 2226 passed (4534 assertions)';
+    $expected = '2 deprecated, 4 warnings, 5 incomplete, 3 notices, 40 todos, 45 skipped, 2229 passed (4540 assertions)';
 
     expect($output)
         ->toContain("Tests:    {$expected}")
@@ -42,6 +42,28 @@ test('parallel reports invalid datasets as failures', function () use ($run): vo
         ->toContain("A dataset named [missing.dataset] does not exist. You may create one using `dataset('missing.dataset', ['a', 'b']);`.")
         ->toContain('Tests:    1 failed, 1 passed (1 assertions)')
         ->toContain('Parallel: 3 processes');
+})->skipOnWindows();
+
+test('parallel prints the full name of a failed test with -v', function (): void {
+    $failedLine = function (string ...$options): string {
+        $process = new Process(
+            ['php', 'bin/pest', '--parallel', '--processes=2', 'tests/Fixtures/Suites/ParallelLongName.php', ...$options],
+            dirname(__DIR__, 2),
+            ['COLUMNS' => '80', 'COLLISION_PRINTER' => 'DefaultPrinter', 'COLLISION_IGNORE_DURATION' => 'true', 'PAO_DISABLE' => '1'],
+        );
+
+        $process->run();
+
+        preg_match('/^.*FAILED.*$/m', (string) removeAnsiEscapeSequences($process->getOutput()), $matches);
+
+        return $matches[0] ?? '';
+    };
+
+    expect($failedLine())
+        ->toContain('ParallelLongName')
+        ->not->toContain('a data set name at the end')
+        ->and($failedLine('-v'))
+        ->toContain('a data set name at the end');
 })->skipOnWindows();
 
 test('parallel lets extensions register event subscribers', function (): void {
