@@ -44,6 +44,28 @@ test('parallel reports invalid datasets as failures', function () use ($run): vo
         ->toContain('Parallel: 3 processes');
 })->skipOnWindows();
 
+test('parallel prints the full name of a failed test with -v', function (): void {
+    $failedLine = function (string ...$options): string {
+        $process = new Process(
+            ['php', 'bin/pest', '--parallel', '--processes=2', 'tests/Fixtures/Suites/ParallelLongName.php', ...$options],
+            dirname(__DIR__, 2),
+            ['COLUMNS' => '80', 'COLLISION_PRINTER' => 'DefaultPrinter', 'COLLISION_IGNORE_DURATION' => 'true', 'PAO_DISABLE' => '1'],
+        );
+
+        $process->run();
+
+        preg_match('/^.*FAILED.*$/m', (string) removeAnsiEscapeSequences($process->getOutput()), $matches);
+
+        return $matches[0] ?? '';
+    };
+
+    expect($failedLine())
+        ->toContain('ParallelLongName')
+        ->not->toContain('a data set name at the end')
+        ->and($failedLine('-v'))
+        ->toContain('a data set name at the end');
+})->skipOnWindows();
+
 test('parallel lets extensions register event subscribers', function (): void {
     $process = new Process(
         ['php', 'bin/pest', '--configuration', 'tests/Fixtures/Suites/ParallelExtensionSubscriber.xml', '--parallel', '--processes=2'],

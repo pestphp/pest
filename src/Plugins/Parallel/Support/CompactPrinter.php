@@ -55,12 +55,17 @@ final class CompactPrinter
         //
     }
 
-    public static function default(bool $decorated = true): self
-    {
+    public static function default(
+        bool $decorated = true,
+        int $verbosity = ConsoleOutput::VERBOSITY_NORMAL,
+    ): self {
         return new self(
             terminal(),
             new ConsoleOutput(decorated: $decorated),
-            new Style(new ConsoleOutput(decorated: $decorated)),
+            new Style(new ConsoleOutput(
+                verbosity: $verbosity,
+                decorated: $decorated,
+            )),
             terminal()->width() - 4,
         );
     }
