@@ -26,6 +26,7 @@ use PHPUnit\Event\Facade as EventFacade;
 use PHPUnit\Event\Test\AfterLastTestMethodFailed;
 use PHPUnit\Event\TestRunner\WarningTriggered;
 use PHPUnit\Runner\CodeCoverage;
+use PHPUnit\Runner\Exception as RunnerException;
 use PHPUnit\Runner\TestRunHistory\DefaultTestRunHistory;
 use PHPUnit\TestRunner\TestResult\Facade as TestResultFacade;
 use PHPUnit\TestRunner\TestResult\TestResult;
@@ -533,7 +534,10 @@ final class WrapperRunner implements RunnerInterface
                 $resultCacheSum->mergeWith($resultCache);
             }
 
-            $resultCacheSum->persist();
+            try {
+                $resultCacheSum->persist();
+            } catch (RunnerException) {
+            }
         }
 
         $this->printer->printResults(

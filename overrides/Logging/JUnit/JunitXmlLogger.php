@@ -451,7 +451,7 @@ final class JunitXmlLogger
         $test = $event->test();
         $file = $this->converter->getTestCaseLocation($test);
         $testCase->setAttribute('name', Xml::sanitize($this->converter->getTestCaseMethodName($test)));
-        $testCase->setAttribute('file', $file);
+        $testCase->setAttribute('file', Xml::sanitize($file));
         if ($test->isTestMethod()) {
             assert($test instanceof TestMethod);
 
