@@ -60,6 +60,7 @@ use function realpath;
 use function rmdir;
 use function sprintf;
 use function str_starts_with;
+use function stream_select;
 use function unlink;
 use function unserialize;
 use function usleep;
@@ -74,6 +75,8 @@ final class WrapperRunner implements RunnerInterface
     public static ?TestResult $result = null;
 
     private const int CYCLE_SLEEP = 1000;
+
+    private const int STATUS_TIMEOUT = 10000;
 
     private readonly ResultPrinter $printer;
 
@@ -309,7 +312,7 @@ final class WrapperRunner implements RunnerInterface
                 }
             }
 
-            usleep(self::CYCLE_SLEEP);
+            $this->waitForWorkers();
         }
     }
 
@@ -358,8 +361,33 @@ final class WrapperRunner implements RunnerInterface
                 unset($this->workers[$index]);
             }
 
-            usleep(self::CYCLE_SLEEP);
+            $this->waitForWorkers();
         }
+    }
+
+    private function waitForWorkers(): void
+    {
+        $statusStreams = [];
+
+        foreach ($this->workers as $worker) {
+            $statusStream = $worker->getStatusStream();
+
+            if ($statusStream === null || $worker->isFree()) {
+                usleep(self::CYCLE_SLEEP);
+
+                return;
+            }
+
+            $statusStreams[] = $statusStream;
+        }
+
+        if ($statusStreams === []) {
+            return;
+        }
+
+        $write = null;
+        $except = null;
+        stream_select($statusStreams, $write, $except, 0, self::STATUS_TIMEOUT);
     }
 
     /** @param  positive-int  $token */
