@@ -122,7 +122,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
         '-c', '--configuration', '--bootstrap', '--cache-directory',
         '--filter', '--group', '--exclude-group', '--covers', '--uses',
         '--test-suffix', '--testsuite', '--exclude-testsuite',
-        '--printer', '--columns', '--colors', '--order-by', '--random-order-seed',
+        '--printer', '--columns', '--colors', '--order-by', '--random-order-seed', '--random-seed',
         '--include-path', '--whitelist',
         '--log-junit', '--log-teamcity', '--testdox-html', '--testdox-text',
         '--coverage-clover', '--coverage-cobertura', '--coverage-crap4j',
@@ -155,7 +155,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
     ];
 
     private const array UNSUPPORTED_OPTIONS = [
-        '--covers', '--uses', '--random-order-seed',
+        '--covers', '--uses', '--random-order-seed', '--random-seed',
     ];
 
     private bool $graphWritten = false;

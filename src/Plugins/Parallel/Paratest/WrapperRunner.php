@@ -476,6 +476,8 @@ final class WrapperRunner implements RunnerInterface
                 $testResultSum->numberOfIssuesIgnoredByBaseline() + $testResult->numberOfIssuesIgnoredByBaseline(),
                 self::numberOfDeprecationsByTrigger($testResultSum, $testResult),
                 array_merge($testResultSum->retriedTests(), $testResult->retriedTests()),
+                null,
+                $testResultSum->wasExecutionAborted() || $testResult->wasExecutionAborted(),
             );
         }
 
@@ -516,6 +518,8 @@ final class WrapperRunner implements RunnerInterface
             $testResultSum->numberOfIssuesIgnoredByBaseline(),
             self::numberOfDeprecationsByTrigger($testResultSum),
             $testResultSum->retriedTests(),
+            null,
+            $testResultSum->wasExecutionAborted(),
         );
 
         self::$result = $testResultSum;

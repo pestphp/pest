@@ -68,6 +68,7 @@ final class Snapshot implements HandlesArguments
         '--bootstrap',
         '--order-by',
         '--random-order-seed',
+        '--random-seed',
         '--log-junit',
         '--log-teamcity',
         '--log-events-text',
