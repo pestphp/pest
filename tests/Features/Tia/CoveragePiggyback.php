@@ -10,6 +10,186 @@ afterEach(function (): void {
     Project::destroyAll();
 });
 
+function coverageProject(): Project
+{
+    $project = Project::make('master');
+
+    $project->write('support/helpers.php', <<<'PHP'
+    <?php
+
+    function salutation(): string
+    {
+        return 'visitor';
+    }
+    PHP);
+
+    $project->write('support/Limit.php', <<<'PHP'
+    <?php
+
+    final class Limit
+    {
+        public const int MAX = 1;
+
+        public function never(): int
+        {
+            return 0;
+        }
+    }
+    PHP);
+
+    $project->write('routes/web.php', <<<'PHP'
+    <?php
+
+    return ['/' => 'home'];
+    PHP);
+
+    $project->write('tests/Unit/OutsideSourceTest.php', <<<'PHP'
+    <?php
+
+    declare(strict_types=1);
+
+    use Fixture\App\Greeter;
+
+    require_once dirname(__DIR__, 2).'/support/helpers.php';
+
+    test('uses files outside the coverage source', function (): void {
+        $routes = require dirname(__DIR__, 2).'/routes/web.php';
+        require_once dirname(__DIR__, 2).'/support/Limit.php';
+
+        expect((new Greeter)->greet(salutation()))->toBe('Hello, visitor!')
+            ->and($routes)->toHaveCount(Limit::MAX);
+    });
+
+    test('collects no coverage', function (): void {
+        expect((new Fixture\App\Calculator)->add(1, 1))->toBe(2);
+    })->coversNothing();
+
+    test('is skipped once it ran', function (): void {
+        (new Fixture\App\Calculator)->subtract(1, 1);
+
+        $this->markTestSkipped();
+    });
+    PHP);
+
+    $project->git()->commit('add a test that uses files outside the coverage source');
+
+    return $project;
+}
+
+/**
+ * @return array<string, array<int, string>>
+ */
+function recordedEdges(Project $project): array
+{
+    $graph = $project->graph() ?? ['edges' => [], 'files' => []];
+
+    $edges = array_map(function (array $ids) use ($graph): array {
+        $files = array_map(fn (int $id): string => $graph['files'][$id], $ids);
+        sort($files);
+
+        return $files;
+    }, $graph['edges']);
+
+    ksort($edges);
+
+    return $edges;
+}
+
+function coberturaReport(Project $project): string
+{
+    return (string) preg_replace(
+        '/timestamp="\d+"/',
+        '',
+        str_replace($project->path, '', (string) file_get_contents($project->path('.home/cobertura.xml'))),
+    );
+}
+
+test('a coverage report records the same dependency graph as a plain run', function (array $arguments): void {
+    $plain = coverageProject();
+    $plain->pest('--tia', '--fresh');
+
+    $project = coverageProject();
+    $recording = $project->pest('--tia', '--fresh', ...$arguments);
+
+    expect($recording->exitCode)->toBe(0, $recording->describe())
+        ->and(recordedEdges($project))->toBe(recordedEdges($plain))
+        ->and(recordedEdges($project)['tests/Unit/OutsideSourceTest.php'] ?? [])
+        ->toBe(['app/Calculator.php', 'app/Greeter.php', 'routes/web.php', 'support/Limit.php', 'support/helpers.php', 'tests/Unit/OutsideSourceTest.php']);
+
+    $project->write('support/helpers.php', <<<'PHP'
+    <?php
+
+    function salutation(): string
+    {
+        return 'stranger';
+    }
+    PHP);
+
+    $replay = $project->pest('--tia');
+
+    expect($replay->exitCode)->toBe(1, $replay->describe())
+        ->and($replay->affected())->toBe(3, $replay->describe())
+        ->and($replay->replayed())->toBe(Project::TOTAL_TESTS, $replay->describe());
+})->with([
+    'pest coverage' => [['--coverage']],
+    'phpunit coverage report' => [['--coverage-text']],
+    'parallel pest coverage' => [['--coverage', '--parallel', '--processes=2']],
+    'parallel phpunit coverage report' => [['--coverage-cobertura=.home/cobertura.xml', '--parallel', '--processes=2']],
+])->skipOnWindows()->skip(! Project::canRecordWithCoverage(), 'Coverage runs cannot record');
+
+test('recording a dependency graph leaves the coverage report alone', function (array $arguments): void {
+    $environment = ['PEST_TIA' => '1'];
+
+    $reference = coverageProject();
+    $expected = $reference->pestWithEnvironment($reference->path, $environment, '--no-tia', '--coverage-cobertura=.home/cobertura.xml', ...$arguments);
+
+    $project = coverageProject();
+    $recording = $project->pestWithEnvironment($project->path, $environment, '--fresh', '--coverage-cobertura=.home/cobertura.xml', ...$arguments);
+
+    expect($expected->exitCode)->toBe(0, $expected->describe())
+        ->and($recording->exitCode)->toBe(0, $recording->describe())
+        ->and($reference->graphExists())->toBeFalse()
+        ->and($project->graphExists())->toBeTrue()
+        ->and(coberturaReport($project))->toContain('Calculator.php')->not->toContain('helpers.php')
+        ->and(coberturaReport($project))->toBe(coberturaReport($reference));
+})->with(Project::SEQUENTIAL_AND_PARALLEL)->skipOnWindows()->skip(! Project::canRecordWithCoverage(), 'Coverage runs cannot record');
+
+test('a coverage report records the edges of a test that stops before it is prepared', function (array $arguments): void {
+    $project = Project::make('master');
+
+    $project->write('tests/Unit/ClosedTest.php', <<<'PHP'
+    <?php
+
+    declare(strict_types=1);
+
+    beforeEach(function (): void {
+        (new Fixture\App\Calculator)->add(1, 1);
+
+        $this->markTestSkipped();
+    });
+
+    test('is skipped before it ran', function (): void {
+        expect(true)->toBeTrue();
+    });
+    PHP);
+    $project->git()->commit('add a test that stops before it is prepared');
+
+    $result = $project->pest('--tia', '--fresh', '--coverage', ...$arguments);
+
+    expect($result->exitCode)->toBe(0, $result->describe())
+        ->and(recordedEdges($project)['tests/Unit/ClosedTest.php'] ?? [])->toBe(['app/Calculator.php', 'tests/Unit/ClosedTest.php'])
+        ->and(recordedEdges($project)['tests/Unit/GreeterTest.php'] ?? [])->toBe(['app/Greeter.php', 'tests/Unit/GreeterTest.php']);
+})->with(Project::SEQUENTIAL_AND_PARALLEL)->skipOnWindows()->skip(! Project::canRecordWithCoverage(), 'Coverage runs cannot record');
+
+test('path and branch coverage do not found a dependency graph', function (string $granularity): void {
+    $project = Project::make('master');
+
+    $result = $project->pest('--tia', '--coverage-text', $granularity);
+
+    expect($project->graphExists())->toBeFalse()
+        ->and($result->output)->toContain('narrows the edges');
+})->with(['--path-coverage', '--branch-coverage'])->skipOnWindows();
+
 test('a coverage report does not found a dependency graph', function (array $arguments): void {
     $project = Project::make('master');
 
@@ -20,7 +200,7 @@ test('a coverage report does not found a dependency graph', function (array $arg
     'pest coverage' => [['--coverage']],
     'phpunit coverage report' => [['--coverage-text']],
     'parallel' => [['--coverage', '--parallel', '--processes=2']],
-])->skipOnWindows();
+])->skipOnWindows()->skip(Project::canRecordWithCoverage(), 'Coverage runs record');
 
 test('a plain run after a coverage run records the whole project scope', function (): void {
     $project = Project::make('master');
@@ -122,7 +302,7 @@ test('a coverage run drops the coverage cache when composer.lock drifts', functi
 
     expect($cache)->not->toBeFile($result->describe())
         ->and($project->graphExists())->toBeTrue($result->describe())
-        ->and($result->output)->toContain('narrows the edges');
+        ->and($result->output)->toContain(Project::canRecordWithCoverage() ? 'fresh graph (composer.lock changed)' : 'narrows the edges');
 })->skipOnWindows();
 
 test('a coverage cache that cannot be merged runs the full suite with coverage and rebuilds it', function (Closure $cache): void {

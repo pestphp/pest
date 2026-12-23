@@ -7,6 +7,8 @@ namespace PHPUnit\Runner;
 use Exception;
 use Pest\Contracts\HasPrintableTestCaseName;
 use Pest\Panic;
+use Pest\Plugins\Tia\Recorder;
+use Pest\Support\Container;
 use Pest\TestCases\IgnorableTestCase;
 use Pest\TestSuite;
 use PHPUnit\Framework\TestCase;
@@ -56,6 +58,8 @@ final class TestSuiteLoader
     {
         $suiteClassFile = realpath($suiteClassFile) ?: $suiteClassFile;
         $suiteClassName = $this->classNameFromFileName($suiteClassFile);
+
+        Container::getInstance()->get(Recorder::class)->recordWithCoverage();
 
         (static function () use ($suiteClassFile) {
             try {

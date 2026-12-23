@@ -8,6 +8,7 @@ use Closure;
 use Pest\Support\Arr;
 use Pest\Support\Container;
 use Pest\TestSuite;
+use PHPUnit\Runner\CodeCoverage as PhpUnitCodeCoverage;
 use ReflectionClass;
 
 /**
@@ -49,6 +50,12 @@ final class Recorder
 
     private bool $coverageFilterApplied = false;
 
+    private ?ConfigurationFile $configuration = null;
+
+    private bool $recordingWithCoverage = false;
+
+    private bool $driverStarted = false;
+
     /** @var (Closure(string): bool)|null */
     private ?Closure $recordsTestFile = null;
 
@@ -56,6 +63,7 @@ final class Recorder
     {
         $this->active = true;
         $this->captureCoverage = true;
+        $this->configuration = $configuration;
 
         if ($configuration instanceof ConfigurationFile) {
             $this->restrictCoverageToSourceScope($configuration);
@@ -99,6 +107,30 @@ final class Recorder
         }
 
         return $this->driverAvailable;
+    }
+
+    public function canRecordWithCoverage(): bool
+    {
+        return $this->driverAvailable() && $this->driver === 'xdebug';
+    }
+
+    public function recordWithCoverage(): void
+    {
+        if (! $this->captureCoverage || ! $this->configuration instanceof ConfigurationFile || ! $this->canRecordWithCoverage()) {
+            return;
+        }
+
+        $coverage = PhpUnitCodeCoverage::instance();
+
+        if (! $coverage->isActive() || $coverage->collectsBranchCoverage()) {
+            return;
+        }
+
+        \xdebug_set_filter(\XDEBUG_FILTER_CODE_COVERAGE, \XDEBUG_FILTER_NONE, []);
+        $this->coverageFilterApplied = false;
+        $this->restrictCoverageToSourceScope($this->configuration);
+
+        $this->recordingWithCoverage = true;
     }
 
     public function beginTest(string $className, string $methodName, string $fallbackFile): void
@@ -146,7 +178,18 @@ final class Recorder
             return;
         }
 
-        \xdebug_start_code_coverage();
+        $this->driverStarted = ! \xdebug_code_coverage_started();
+
+        if ($this->driverStarted) {
+            \xdebug_start_code_coverage();
+        }
+    }
+
+    public function endTestWithCoverage(): void
+    {
+        if ($this->recordingWithCoverage) {
+            $this->endTest();
+        }
     }
 
     public function endTest(): void
@@ -182,7 +225,12 @@ final class Recorder
         } else {
             /** @var array<string, mixed> $data */
             $data = \xdebug_get_code_coverage();
-            \xdebug_stop_code_coverage(true);
+
+            if ($this->driverStarted) {
+                \xdebug_stop_code_coverage(true);
+            } else {
+                $data = $this->withoutUnexecutedLines($data);
+            }
 
             $scope = $this->sourceScope();
 
@@ -433,6 +481,18 @@ final class Recorder
         return $out;
     }
 
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, array<int, mixed>>
+     */
+    private function withoutUnexecutedLines(array $data): array
+    {
+        return array_map(
+            fn (mixed $lines): array => array_filter((array) $lines, fn (mixed $count): bool => $count > 0),
+            $data,
+        );
+    }
+
     private function restrictCoverageToSourceScope(ConfigurationFile $configuration): void
     {
         if ($this->coverageFilterApplied || ! $this->driverAvailable() || $this->driver !== 'xdebug') {
@@ -479,8 +539,11 @@ final class Recorder
         $this->classFileCache = [];
         $this->classUsesDatabaseCache = [];
         $this->sourceScope = null;
+        $this->configuration = null;
         $this->recordsTestFile = null;
         $this->active = false;
         $this->captureCoverage = false;
+        $this->recordingWithCoverage = false;
+        $this->driverStarted = false;
     }
 }
