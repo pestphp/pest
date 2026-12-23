@@ -547,6 +547,12 @@ final class Coverage implements AddsOutput, HandlesArguments, Terminable
             $index = (int) $matches[1];
             $shardTotal = (int) $matches[2];
 
+            if ($index < 1 || $index > $shardTotal) {
+                $this->reportIncompleteSuite(sprintf('- %s has an invalid shard index', basename($file)));
+
+                return null;
+            }
+
             if ($total !== null && $shardTotal !== $total) {
                 $this->reportIncompleteSuite(sprintf('- %s belongs to a run of %d shards, not %d', basename($file), $shardTotal, $total));
 

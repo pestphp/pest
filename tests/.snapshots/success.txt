@@ -1953,6 +1953,8 @@
   ✓ mergeAndReportShardsCoverage fails instead of reporting a partial total
   ✓ mergeAndReportShardsCoverage fails when a shard wrote no file
   ✓ mergeAndReportShardsCoverage fails when a file belongs to another number of shards
+  ✓ countShardsInSuite rejects an extra shard outside the range with ('0-of-2.cov')
+  ✓ countShardsInSuite rejects an extra shard outside the range with ('3-of-2.cov')
   ✓ mergeAndReportShardsCoverage merges two shards into one total
   ✓ a shard run names the merge step for a threshold with dataset "min"
   ✓ a shard run names the merge step for a threshold with dataset "exactly"
@@ -3161,4 +3163,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 53 skipped, 2392 passed (5135 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 53 skipped, 2394 passed (5139 assertions)
