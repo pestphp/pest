@@ -24,7 +24,7 @@ final class LocalSchemaLoader
         $path = $this->localPath($systemId);
 
         if ($path === null) {
-            $this->unresolved[] = $systemId;
+            $this->unresolved[] = self::isRemote($systemId) ? $systemId : $this->filePath($systemId);
         }
 
         return $path;
@@ -51,8 +51,21 @@ final class LocalSchemaLoader
             return is_file($copy) ? $copy : null;
         }
 
-        $path = stripos($systemId, 'file://') === 0 ? substr($systemId, strlen('file://')) : $systemId;
+        $path = $this->filePath($systemId);
 
         return is_file($path) ? $path : null;
+    }
+
+    private function filePath(string $systemId): string
+    {
+        $path = stripos($systemId, 'file:') === 0
+            ? rawurldecode((string) preg_replace('~^file:(//)?~i', '', $systemId))
+            : $systemId;
+
+        if (preg_match('~^/[a-z]:~i', $path) === 1) {
+            $path = substr($path, 1);
+        }
+
+        return str_replace('/', DIRECTORY_SEPARATOR, $path);
     }
 }
