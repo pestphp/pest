@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 use Pest\Plugins\Tia\Configuration;
 use Pest\Plugins\Tia\Graph;
+use Pest\Plugins\Tia\WatchDefaults\Browser;
 use Pest\Plugins\Tia\WatchDefaults\Inertia;
 use Pest\Plugins\Tia\WatchDefaults\Livewire;
 use Pest\Plugins\Tia\WatchDefaults\Php;
+use Pest\Plugins\Tia\WatchDefaults\Symfony;
 use Pest\Plugins\Tia\WatchPatterns;
 use Pest\Support\Container;
 use Tests\Fixtures\Tia\Project;
@@ -266,3 +268,79 @@ it('does not change the default watch fallbacks of an excluded read', function (
 
     expect($this->watchPatterns->matchedDirectories(getcwd(), ['.env.testing']))->toBe(['tests']);
 });
+
+it('excludes co-located frontend test files from Inertia and Livewire default watches', function (string $path): void {
+    expect($this->watchPatterns->matchedDirectories(getcwd(), [$path]))->toBeEmpty();
+})->with([
+    'co-located .test.js' => ['resources/js/lib/sidebarBenefit.test.js'],
+    'co-located .test.ts' => ['resources/js/lib/sidebarBenefit.test.ts'],
+    'co-located .spec.tsx' => ['resources/js/components/Button.spec.tsx'],
+    'page .test.ts' => ['resources/js/Pages/Dashboard.test.ts'],
+    '__tests__ directory' => ['resources/js/__tests__/helpers.js'],
+    'nested __tests__ directory' => ['resources/js/lib/__tests__/nested/util.ts'],
+]);
+
+it('excludes co-located frontend test files from Browser and Symfony default watches', function (string $path): void {
+    $project = Project::withoutGit();
+    mkdir($project->path('tests/Browser'), 0755, true);
+
+    $watchPatterns = new WatchPatterns;
+    $defaults = [];
+
+    foreach ([new Browser, new Symfony] as $provider) {
+        foreach ($provider->defaults($project->path(), 'tests') as $pattern => $directories) {
+            $defaults[$pattern] = array_values(array_unique([
+                ...($defaults[$pattern] ?? []),
+                ...$directories,
+            ]));
+        }
+    }
+
+    new ReflectionProperty(WatchPatterns::class, 'defaultPatterns')->setValue($watchPatterns, $defaults);
+
+    expect($watchPatterns->matchedDirectories($project->path(), ['resources/js/app.js']))->toBe(['tests/Browser'])
+        ->and($watchPatterns->matchedDirectories($project->path(), ['assets/js/app.js']))->toBe(['tests'])
+        ->and($watchPatterns->matchedDirectories($project->path(), [$path]))->toBeEmpty();
+})->with([
+    'browser .test.js' => ['resources/js/lib/sidebarBenefit.test.js'],
+    'browser .spec.ts' => ['resources/js/components/Button.spec.ts'],
+    'browser __tests__' => ['resources/js/__tests__/helpers.js'],
+    'symfony .test.js' => ['assets/js/widget.test.js'],
+    'symfony .spec.ts' => ['assets/controllers/chart.spec.ts'],
+    'symfony __tests__' => ['assets/__tests__/helper.js'],
+]);
+
+it('keeps watching non-test frontend files with similar names', function (string $path): void {
+    expect($this->watchPatterns->matchedDirectories(getcwd(), [$path]))->toBe(['tests']);
+})->with([
+    'test.js' => ['resources/js/test.js'],
+    'spec.ts' => ['resources/js/spec.ts'],
+    'contest.js' => ['resources/js/contest.js'],
+    'Pages/Test.vue' => ['resources/js/Pages/Test.vue'],
+    'prefix before __tests__' => ['resources/js/my__tests__/helper.js'],
+    'suffix after __tests__' => ['resources/js/__tests__extra/helper.js'],
+    'dot-test directory name' => ['resources/js/components/foo.test/bar.js'],
+]);
+
+it('still honors explicit custom watches targeting frontend test files', function (): void {
+    (new Configuration)->watch(['resources/js/**/*.test.js' => 'tests/Feature']);
+
+    expect($this->watchPatterns->matchedDirectories(getcwd(), ['resources/js/lib/sidebarBenefit.test.js']))
+        ->toBe(['tests/Feature']);
+});
+
+it('does not select the PHP suite when a co-located frontend test file changes', function (string $path): void {
+    $project = Project::withoutGit();
+    $project->write($path, 'export const testCase = true;');
+    $graph = new Graph($project->path());
+    $graph->link('tests/Unit/CalculatorTest.php', 'app/Calculator.php');
+    $graph->link('tests/Unit/GreeterTest.php', 'app/Greeter.php');
+    $graph->replaceTestInertiaComponents(['tests/Unit/CalculatorTest.php' => ['Dashboard']]);
+
+    expect($graph->affected([$path]))->toBeEmpty();
+})->with([
+    'co-located .test.js' => ['resources/js/lib/sidebarBenefit.test.js'],
+    'co-located .spec.ts' => ['resources/js/components/Button.spec.ts'],
+    'page .test.ts' => ['resources/js/Pages/Dashboard.test.ts'],
+    '__tests__ directory' => ['resources/js/__tests__/helpers.js'],
+]);

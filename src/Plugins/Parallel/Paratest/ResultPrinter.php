@@ -14,8 +14,10 @@ use PHPUnit\TextUI\Output\Printer;
 use SebastianBergmann\Timer\Duration;
 use SplFileInfo;
 use Symfony\Component\Console\Formatter\OutputFormatter;
+use Symfony\Component\Console\Output\ConsoleOutput;
 use Symfony\Component\Console\Output\OutputInterface;
 
+use function array_intersect;
 use function assert;
 use function fclose;
 use function feof;
@@ -73,6 +75,9 @@ final class ResultPrinter
 
         $this->compactPrinter = CompactPrinter::default(
             decorated: ! in_array('--colors=never', $_SERVER['argv'] ?? [], true),
+            verbosity: array_intersect(['-v', '-vv', '-vvv'], $_SERVER['argv'] ?? []) === []
+                ? ConsoleOutput::VERBOSITY_NORMAL
+                : ConsoleOutput::VERBOSITY_VERBOSE,
         );
 
         if (! $this->options->configuration->hasLogfileTeamcity()) {

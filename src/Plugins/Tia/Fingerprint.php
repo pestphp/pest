@@ -14,7 +14,7 @@ use Symfony\Component\Process\Exception\ExceptionInterface as ProcessException;
  */
 final readonly class Fingerprint
 {
-    private const int SCHEMA_VERSION = 19;
+    private const int SCHEMA_VERSION = 20;
 
     /**
      * @var array<int, class-string<Lockfile>>

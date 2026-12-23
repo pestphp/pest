@@ -20,14 +20,14 @@
         "php": "^8.4",
         "brianium/paratest": "^7.29.0",
         "myclabs/deep-copy": "^1.14.0",
-        "nunomaduro/collision": "^8.9.6",
+        "nunomaduro/collision": "^8.10.0",
         "nunomaduro/termwind": "^2.4.1",
         "pestphp/pest-plugin": "^5.0.0",
         "pestphp/pest-plugin-arch": "^5.0.0",
         "pestphp/pest-plugin-mutate": "^5.0.2",
         "pestphp/pest-plugin-profanity": "^5.0.2",
         "phpunit/phpunit": "^13.4.7",
-        "symfony/process": "^8.2.0"
+        "symfony/process": "^8.2.2"
     },
     "conflict": {
         "filp/whoops": "<2.18.3",
@@ -63,7 +63,7 @@
     "require-dev": {
         "pestphp/pest-dev-tools": "^5.0.0",
         "pestphp/pest-plugin-browser": "^5.3.0",
-        "pestphp/pest-plugin-phpstan": "^5.4.0",
+        "pestphp/pest-plugin-phpstan": "^5.4.1",
         "pestphp/pest-plugin-rector": "^5.1.0",
         "pestphp/pest-plugin-type-coverage": "^5.1.2",
         "phpstan/phpstan": "^2.3.5 <2.3.6",

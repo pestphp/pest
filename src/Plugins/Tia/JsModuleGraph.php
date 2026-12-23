@@ -16,6 +16,8 @@ final class JsModuleGraph
 
     private const string CACHE_FILE = 'js-module-graph.cache.json';
 
+    private const int CACHE_VERSION = 2;
+
     /**
      * @var list<string>
      */
@@ -114,6 +116,19 @@ final class JsModuleGraph
         return true;
     }
 
+    public static function isTestPath(string $relativePath): bool
+    {
+        $segments = explode('/', str_replace('\\', '/', $relativePath));
+
+        if (in_array('__tests__', array_slice($segments, 0, -1), true)) {
+            return true;
+        }
+
+        $basename = $segments[count($segments) - 1];
+
+        return preg_match('/\.(?:test|spec)\..+$/', $basename) === 1;
+    }
+
     private static function dirHasPageFile(string $dir): bool
     {
         try {
@@ -126,9 +141,20 @@ final class JsModuleGraph
             return false;
         }
 
+        $prefix = rtrim(str_replace('\\', '/', $dir), '/').'/';
+
         /** @var \SplFileInfo $file */
         foreach ($iterator as $file) {
             if (! $file->isFile()) {
+                continue;
+            }
+
+            $normalized = str_replace('\\', '/', $file->getPathname());
+            $relative = str_starts_with($normalized, $prefix)
+                ? substr($normalized, strlen($prefix))
+                : $file->getFilename();
+
+            if (self::isTestPath($relative)) {
                 continue;
             }
 
@@ -340,7 +366,7 @@ final class JsModuleGraph
             return null;
         }
 
-        if (($decoded['fingerprint'] ?? null) !== $fingerprint) {
+        if (($decoded['version'] ?? null) !== self::CACHE_VERSION || ($decoded['fingerprint'] ?? null) !== $fingerprint) {
             return null;
         }
 
@@ -386,6 +412,7 @@ final class JsModuleGraph
         }
 
         $payload = json_encode([
+            'version' => self::CACHE_VERSION,
             'fingerprint' => $fingerprint,
             'graph' => $graph,
         ]);

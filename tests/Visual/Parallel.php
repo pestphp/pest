@@ -21,7 +21,7 @@ test('parallel', function () use ($run): void {
     $output = implode("\n", array_slice(explode("\n", (string) $output), -10));
     $profileOutput = $run('tests/Fixtures/Suites/SuccessOnly.php', '--profile');
 
-    $expected = '2 deprecated, 4 warnings, 5 incomplete, 3 notices, 40 todos, 40 skipped, 2157 passed (9620 assertions)';
+    $expected = '2 deprecated, 4 warnings, 5 incomplete, 3 notices, 40 todos, 45 skipped, 2284 passed (9836 assertions)';
 
     expect($output)
         ->toContain("Tests:    {$expected}")
@@ -42,6 +42,28 @@ test('parallel reports invalid datasets as failures', function () use ($run): vo
         ->toContain("A dataset named [missing.dataset] does not exist. You may create one using `dataset('missing.dataset', ['a', 'b']);`.")
         ->toContain('Tests:    1 failed, 1 passed (1 assertions)')
         ->toContain('Parallel: 3 processes');
+})->skipOnWindows();
+
+test('parallel prints the full name of a failed test with -v', function (): void {
+    $failedLine = function (string ...$options): string {
+        $process = new Process(
+            ['php', 'bin/pest', '--parallel', '--processes=2', 'tests/Fixtures/Suites/ParallelLongName.php', ...$options],
+            dirname(__DIR__, 2),
+            ['COLUMNS' => '80', 'COLLISION_PRINTER' => 'DefaultPrinter', 'COLLISION_IGNORE_DURATION' => 'true', 'PAO_DISABLE' => '1'],
+        );
+
+        $process->run();
+
+        preg_match('/^.*FAILED.*$/m', (string) removeAnsiEscapeSequences($process->getOutput()), $matches);
+
+        return $matches[0] ?? '';
+    };
+
+    expect($failedLine())
+        ->toContain('ParallelLongName')
+        ->not->toContain('a data set name at the end')
+        ->and($failedLine('-v'))
+        ->toContain('a data set name at the end');
 })->skipOnWindows();
 
 test('parallel lets extensions register event subscribers', function (): void {
@@ -168,3 +190,20 @@ test('parallel accepts a path after the option separator', function () use ($run
         ->toContain('Tests:    1 passed (1 assertions)')
         ->toContain('Parallel: 3 processes');
 })->skipOnWindows();
+
+test('parallel sends the test files to the workers in the configured order', function (array $arguments, array $expected): void {
+    $process = new Process(
+        ['php', 'bin/pest', '--parallel', '--processes=1', '--verbose', 'tests/Fixtures/Suites/ParallelOrder', ...$arguments],
+        dirname(__DIR__, 2),
+        ['COLLISION_PRINTER' => 'DefaultPrinter', 'COLLISION_IGNORE_DURATION' => 'true', 'PAO_DISABLE' => '1'],
+    );
+
+    $process->run();
+
+    preg_match_all('/executing: .*?(\w+)\.php/', removeAnsiEscapeSequences($process->getOutput()), $matches);
+
+    expect($matches[1])->toBe($expected);
+})->with([
+    'no order' => [[], ['PhpUnitTest', 'FirstTest', 'SecondTest']],
+    'reverse order' => [['--order-by=reverse'], ['SecondTest', 'PhpUnitTest', 'FirstTest']],
+])->skipOnWindows();

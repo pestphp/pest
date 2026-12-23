@@ -18,6 +18,7 @@ use Pest\Exceptions\MissingDependency;
 use Pest\Expectation;
 use Pest\Support\Arr;
 use Pest\Support\Exporter;
+use Pest\Support\FloatUsage;
 use Pest\Support\Reflection;
 use PHPUnit\Architecture\Elements\ObjectDescription;
 use PHPUnit\Framework\AssertionFailedError;
@@ -178,6 +179,19 @@ final readonly class OppositeExpectation
         );
     }
 
+    public function toUseFloat(): ArchExpectation
+    {
+        /** @var Expectation<array<int, string>|string> $original */
+        $original = $this->original;
+
+        return Targeted::make(
+            $original,
+            fn (ObjectDescription $object): bool => FloatUsage::linesOf($object) === [],
+            'not to use float',
+            FloatUsage::firstLineOf(...),
+        );
+    }
+
     public function toBeFinal(): ArchExpectation
     {
         /** @var Expectation<array<int, string>|string> $original */
@@ -304,7 +318,7 @@ final readonly class OppositeExpectation
 
                 foreach ($reflectionMethods as $reflectionMethod) {
                     if (! in_array($reflectionMethod->name, $methods, true)) {
-                        $state->contains = 'public function '.$reflectionMethod->name;
+                        $state->line = (int) $reflectionMethod->getStartLine();
 
                         return false;
                     }
@@ -315,7 +329,7 @@ final readonly class OppositeExpectation
             $methods === []
                 ? 'not to have public methods'
                 : sprintf('not to have public methods besides [%s]', implode('], [', $methods)),
-            FileLineFinder::where(fn (string $line): bool => str_contains($line, (string) $state->contains)),
+            fn (): int => $state->line,
         );
     }
 
@@ -345,7 +359,7 @@ final readonly class OppositeExpectation
 
                 foreach ($reflectionMethods as $reflectionMethod) {
                     if (! in_array($reflectionMethod->name, $methods, true)) {
-                        $state->contains = 'protected function '.$reflectionMethod->name;
+                        $state->line = (int) $reflectionMethod->getStartLine();
 
                         return false;
                     }
@@ -356,7 +370,7 @@ final readonly class OppositeExpectation
             $methods === []
                 ? 'not to have protected methods'
                 : sprintf('not to have protected methods besides [%s]', implode('], [', $methods)),
-            FileLineFinder::where(fn (string $line): bool => str_contains($line, (string) $state->contains)),
+            fn (): int => $state->line,
         );
     }
 
@@ -386,7 +400,7 @@ final readonly class OppositeExpectation
 
                 foreach ($reflectionMethods as $reflectionMethod) {
                     if (! in_array($reflectionMethod->name, $methods, true)) {
-                        $state->contains = 'private function '.$reflectionMethod->name;
+                        $state->line = (int) $reflectionMethod->getStartLine();
 
                         return false;
                     }
@@ -397,7 +411,7 @@ final readonly class OppositeExpectation
             $methods === []
                 ? 'not to have private methods'
                 : sprintf('not to have private methods besides [%s]', implode('], [', $methods)),
-            FileLineFinder::where(fn (string $line): bool => str_contains($line, (string) $state->contains)),
+            fn (): int => $state->line,
         );
     }
 

@@ -13,6 +13,7 @@ use Pest\Repositories\SnapshotRepository;
 use Pest\Repositories\TestRepository;
 use Pest\Support\Str;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\TestSuite as PHPUnitTestSuite;
 
 /**
  * @internal
@@ -20,6 +21,8 @@ use PHPUnit\Framework\TestCase;
 final class TestSuite
 {
     public ?TestCase $test = null;
+
+    public ?PHPUnitTestSuite $sortedTestSuite = null;
 
     public TestRepository $tests;
 

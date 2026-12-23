@@ -21,11 +21,26 @@ it('adds coverage if --coverage exist', function (): void {
 })->skip(! Coverage::isAvailable() || ! function_exists('xdebug_info') || ! in_array('coverage', xdebug_info('mode'), true), 'Coverage is not available');
 
 it('gives each process its own coverage report path', function (): void {
-    $path = fn (): string => (string) shell_exec(escapeshellarg(PHP_BINARY).' -r '.escapeshellarg('require "vendor/autoload.php"; echo Pest\Support\Coverage::getPath();'));
+    $path = fn (): string => (string) shell_exec(escapeshellarg(PHP_BINARY).' -r '.escapeshellarg("require 'vendor/autoload.php'; echo Pest\\Support\\Coverage::getPath();"));
 
     expect($path())->not->toBe($path())
         ->and($path())->toStartWith(Coverage::getTempDirectory());
 });
+
+it('keeps the --coverage-php path given with --coverage', function (array $reportArguments): void {
+    $report = sys_get_temp_dir().DIRECTORY_SEPARATOR.'pest-coverage-php-target.cov';
+    touch($report);
+
+    $plugin = new CoveragePlugin(new ConsoleOutput);
+
+    $arguments = $plugin->handleArguments(['--coverage', '--coverage-text', ...$reportArguments]);
+
+    expect($arguments)->toEqual(['--coverage-text', ...$reportArguments])
+        ->and($report)->not->toBeFile();
+})->with([
+    'with an equals sign' => [['--coverage-php='.sys_get_temp_dir().DIRECTORY_SEPARATOR.'pest-coverage-php-target.cov']],
+    'with a separate value' => [['--coverage-php', sys_get_temp_dir().DIRECTORY_SEPARATOR.'pest-coverage-php-target.cov']],
+])->skip(! Coverage::isAvailable() || ! function_exists('xdebug_info') || ! in_array('coverage', xdebug_info('mode'), true), 'Coverage is not available');
 
 it('adds coverage if --min exist', function (): void {
     $plugin = new CoveragePlugin(new ConsoleOutput);

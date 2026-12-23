@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace PHPUnit\Runner;
 
+use Pest\TestSuite as PestTestSuite;
 use PHPUnit\Framework\IterativeTestSuite;
 use PHPUnit\Framework\Test;
 use PHPUnit\Framework\TestCase;
@@ -56,11 +57,17 @@ final class TestSuiteSorter
 
     public function apply(Test $suite, ReorderPipeline $pipeline): void
     {
-        if ($pipeline->describe() === ['resolve-dependencies'] && ! $this->anyTestHasDependencies([$suite])) {
+        $onlyResolvesDependencies = $pipeline->describe() === ['resolve-dependencies'];
+
+        if ($onlyResolvesDependencies && ! $this->anyTestHasDependencies([$suite])) {
             return;
         }
 
         $this->applyRecursively($suite, $pipeline);
+
+        if ($suite instanceof TestSuite && ! $onlyResolvesDependencies) {
+            PestTestSuite::getInstance()->sortedTestSuite = $suite;
+        }
     }
 
     private function applyRecursively(Test $suite, ReorderPipeline $pipeline): void

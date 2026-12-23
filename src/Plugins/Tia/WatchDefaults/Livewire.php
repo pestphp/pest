@@ -24,8 +24,8 @@ final readonly class Livewire implements WatchDefault
             'resources/views/components/**/*.blade.php' => [$testPath],
             'resources/views/pages/**/*.blade.php' => [$testPath],
 
-            'resources/js/**/*.js' => [$testPath],
-            'resources/js/**/*.ts' => [$testPath],
+            'resources/js/**/*.js !*.test.* !*.spec.* !**/__tests__/**' => [$testPath],
+            'resources/js/**/*.ts !*.test.* !*.spec.* !**/__tests__/**' => [$testPath],
         ];
     }
 }

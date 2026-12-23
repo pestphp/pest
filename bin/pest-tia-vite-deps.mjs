@@ -266,7 +266,9 @@ export async function resolveAssetImport(source, resolveId, publicDir = resolve(
 // so TypeScript elision would drop its import and the edge with it.
 export const TRANSFORM_OPTIONS = { jsx: 'preserve', typescript: { onlyRemoveTypeImports: true } }
 
-async function listPageFiles(pagesDir) {
+const JS_TEST_FILE_RE = /\.(?:test|spec)\..+$/
+
+export async function listPageFiles(pagesDir) {
   if (!existsSync(pagesDir)) return []
 
   const out = []
@@ -275,7 +277,12 @@ async function listPageFiles(pagesDir) {
     try { entries = await readdir(dir, { withFileTypes: true }) } catch { return }
     for (const entry of entries) {
       const full = resolve(dir, entry.name)
-      if (entry.isDirectory()) { await walk(full); continue }
+      if (entry.isDirectory()) {
+        if (entry.name === '__tests__') continue
+        await walk(full)
+        continue
+      }
+      if (JS_TEST_FILE_RE.test(entry.name)) continue
       if (PAGE_EXTENSIONS.has(extname(entry.name))) out.push(full)
     }
   }

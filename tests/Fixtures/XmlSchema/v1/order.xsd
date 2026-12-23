@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:amount="http://example.invalid/amount" targetNamespace="http://example.invalid/order" elementFormDefault="qualified">
+    <xs:import namespace="http://example.invalid/amount" schemaLocation="amount.xsd"/>
+    <xs:simpleType name="TTotal">
+        <xs:restriction base="amount:TAmount"/>
+    </xs:simpleType>
+</xs:schema>
