@@ -2489,6 +2489,11 @@
   ✓ the file wrapper → it is restored when the recorder resets
   ✓ the file wrapper → it passes filesystem operations through while a test records
   ✓ the file wrapper → it writes with LOCK_EX while a test records
+  ✓ the file wrapper → it hands files to a subprocess while a test records
+  ✓ the file wrapper → it keeps files opened after a subprocess usable while a test records
+  ✓ the file wrapper → it releases the files handed to a subprocess while a test records
+  ✓ the file wrapper → it closes every other file while a test records with dataset "passed to proc_open() as a resource"
+  ✓ the file wrapper → it closes every other file while a test records with dataset "opened by gzopen()"
   ✓ the file wrapper → it reports a missing path to the error handler as plain PHP does while a test records
   ✓ the file wrapper → it reports why an include failed as plain PHP does while a test records
   ✓ the file wrapper → it keeps no memory for each filesystem call while a test records
@@ -2501,6 +2506,7 @@
   ✓ the file wrapper → it answers SplFileInfo probes as plain PHP does while a test records with dataset "a missing path"
   ✓ a wrapper already registered for file:// → it opens reads through it and still links them
   ✓ a wrapper already registered for file:// → it keeps the include flag for the files a test includes
+  ✓ a wrapper already registered for file:// → it hands files to a subprocess
   ✓ a wrapper already registered for file:// → it is registered again after the test
   ✓ a __call wrapper already registered for file:// → it passes reads, includes and directory listings through it
   ✓ a wrapper already registered for file:// that throws from url_stat → it lets its exception through while a test records
@@ -3161,4 +3167,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 53 skipped, 2392 passed (5135 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 53 skipped, 2398 passed (5144 assertions)

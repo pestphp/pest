@@ -14,6 +14,8 @@ final class ReadCapture
 {
     private const string PROTOCOL = 'file';
 
+    private const int STREAM_WILL_CAST = 0x00000020;
+
     private const int STREAM_OPEN_FOR_INCLUDE = 0x00000080;
 
     /**
@@ -26,7 +28,14 @@ final class ReadCapture
      */
     private mixed $handle;
 
+    private bool $openedByProcOpen = false;
+
     private static ?Recorder $activeRecorder = null;
+
+    /**
+     * @var array<int, self>
+     */
+    private static array $handedToSubprocesses = [];
 
     /**
      * @var class-string|null
@@ -56,6 +65,8 @@ final class ReadCapture
         self::disable();
 
         self::$previousWrapper = null;
+
+        self::releaseHandlesClosedByProcOpen();
     }
 
     /**
@@ -105,6 +116,13 @@ final class ReadCapture
 
     public function stream_open(string $path, string $mode, int $options, ?string &$openedPath): bool
     {
+        $this->openedByProcOpen = ($options & self::STREAM_WILL_CAST) !== 0
+            && (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 2)[1]['function'] ?? null) === 'proc_open';
+
+        if ($this->openedByProcOpen) {
+            self::releaseHandlesClosedByProcOpen();
+        }
+
         $handle = $this->withOriginalWrapper(function () use ($path, $mode, $options, &$openedPath) {
             $handle = self::$previousWrapper === null
                 ? $this->openNatively($path, $mode, $options)
@@ -193,6 +211,12 @@ final class ReadCapture
 
     public function stream_close(): void
     {
+        if ($this->openedByProcOpen) {
+            self::$handedToSubprocesses[] = $this;
+
+            return;
+        }
+
         $this->forward('stream_close', fn (mixed $resource): bool => fclose($resource));
     }
 
@@ -390,6 +414,18 @@ final class ReadCapture
         }
 
         return str_contains($mode, 'r') || str_contains($mode, '+');
+    }
+
+    private static function releaseHandlesClosedByProcOpen(): void
+    {
+        self::$handedToSubprocesses = array_filter(
+            self::$handedToSubprocesses,
+            function (self $stream): bool {
+                $resource = $stream->stream_cast(STREAM_CAST_AS_STREAM);
+
+                return is_resource($resource) && fstat($resource) !== false;
+            },
+        );
     }
 
     /**
