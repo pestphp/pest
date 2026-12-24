@@ -57,6 +57,28 @@ describe('applyMigrationChanges()', function (): void {
         expect($affected)->toBe(['tests/Feature/OrderTest.php']);
     });
 
+    it('falls back to watch patterns when a migration changes a table no test recorded', function (): void {
+        $this->watchPatterns->add(['database/migrations/**' => 'tests/Feature']);
+
+        file_put_contents(
+            $this->projectRoot.'/database/migrations/2024_01_01_000000_create_orders_table.php',
+            "<?php Schema::create('orders', function () {}); Schema::table('users', function () {});",
+        );
+
+        $graph = new Graph($this->projectRoot);
+        $graph->link('tests/Unit/UserTest.php', 'app/Models/User.php');
+        $graph->link('tests/Unit/MoneyTest.php', 'app/Money.php');
+        $graph->link('tests/Feature/InvoiceTest.php', 'app/Models/Invoice.php');
+        $graph->replaceTestTables([
+            'tests/Unit/UserTest.php' => ['users'],
+            'tests/Feature/InvoiceTest.php' => ['invoices'],
+        ]);
+
+        $affected = $graph->affected(['database/migrations/2024_01_01_000000_create_orders_table.php']);
+
+        expect($affected)->toBe(['tests/Unit/UserTest.php', 'tests/Feature/InvoiceTest.php']);
+    });
+
     it('falls back to watch patterns when no table usage was recorded at all', function (): void {
         $this->watchPatterns->add(['database/migrations/**' => 'tests/Feature']);
 

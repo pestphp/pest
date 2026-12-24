@@ -116,7 +116,7 @@ final class Graph
 
         $affectedSet = [];
 
-        $unparseableMigrations = $this->applyMigrationChanges($migrationPaths, $affectedSet);
+        $unresolvedMigrations = $this->applyMigrationChanges($migrationPaths, $affectedSet);
 
         [$globalFrontendRuntimeFiles, $preciselyHandledPages, $sharedFilesResolved]
             = $this->applyInertiaChanges($nonMigrationPaths, $affectedSet);
@@ -130,7 +130,7 @@ final class Graph
 
         $this->applyWatchPatternFallback(
             $nonMigrationPaths,
-            $unparseableMigrations,
+            $unresolvedMigrations,
             $preciselyHandledPages,
             $sharedFilesResolved,
             $handledBlade,
@@ -189,7 +189,7 @@ final class Graph
     /**
      * @param  list<string>  $migrationPaths
      * @param  array<string, true>  $affectedSet
-     * @return list<string> Unparseable migrations (caller treats as unknown-to-graph).
+     * @return list<string>
      */
     private function applyMigrationChanges(array $migrationPaths, array &$affectedSet): array
     {
@@ -198,19 +198,23 @@ final class Graph
         }
 
         $changedTables = [];
-        $unparseable = [];
+        $unresolved = [];
 
         foreach ($migrationPaths as $rel) {
             $tables = $this->tablesForMigration($rel);
 
             if ($tables === []) {
-                $unparseable[] = $rel;
+                $unresolved[] = $rel;
 
                 continue;
             }
 
             foreach ($tables as $table) {
                 $changedTables[$table] = true;
+            }
+
+            if (! array_all($tables, fn (string $table): bool => $this->anyTestUses($this->testTables, $table))) {
+                $unresolved[] = $rel;
             }
         }
 
@@ -230,7 +234,7 @@ final class Graph
             }
         }
 
-        return $unparseable;
+        return $unresolved;
     }
 
     /**
@@ -642,7 +646,7 @@ final class Graph
 
     /**
      * @param  list<string>  $nonMigrationPaths
-     * @param  list<string>  $unparseableMigrations
+     * @param  list<string>  $unresolvedMigrations
      * @param  array<string, true>  $preciselyHandledPages
      * @param  array<string, true>  $sharedFilesResolved
      * @param  array<string, true>  $handledBlade
@@ -650,13 +654,13 @@ final class Graph
      */
     private function applyWatchPatternFallback(
         array $nonMigrationPaths,
-        array $unparseableMigrations,
+        array $unresolvedMigrations,
         array $preciselyHandledPages,
         array $sharedFilesResolved,
         array $handledBlade,
         array &$affectedSet,
     ): void {
-        $watchedPaths = $unparseableMigrations;
+        $watchedPaths = $unresolvedMigrations;
 
         foreach ($nonMigrationPaths as $rel) {
             if (isset($preciselyHandledPages[$rel])) {
