@@ -109,6 +109,22 @@ final readonly class TestPaths
     /**
      * @return list<string>
      */
+    public function outside(string $testPath): array
+    {
+        $outside = array_filter(
+            [...$this->directories, ...$this->files],
+            fn (string $path): bool => $path !== '' && ! str_starts_with($path.'/', $testPath.'/'),
+        );
+
+        return array_values(array_unique(array_map(
+            fn (string $path): string => (string) preg_replace('~/'.preg_quote(basename($testPath), '~').'\K/.*$~i', '', $path),
+            $outside,
+        )));
+    }
+
+    /**
+     * @return list<string>
+     */
     private static function expandWildcards(string $path): array
     {
         if (! str_contains($path, '*')) {

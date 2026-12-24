@@ -67,3 +67,35 @@ describe('isTestFile()', function (): void {
         expect($paths->isTestFile('tests/Unit/ExampleTest.php'))->toBeFalse();
     });
 });
+
+describe('outside()', function (): void {
+    it('returns the suites outside the test path', function (): void {
+        $paths = new TestPaths(
+            directories: ['tests/Unit', 'tests-external', 'tests'],
+            files: ['tests/SmokeTest.php', 'src/SmokeTest.php'],
+            suffixes: ['Test.php'],
+        );
+
+        expect($paths->outside('tests'))->toBe(['tests-external', 'src/SmokeTest.php']);
+    });
+
+    it('returns the test directory of a module once for all of its suites', function (): void {
+        $paths = new TestPaths(
+            directories: ['modules/billing/tests/Unit', 'modules/billing/tests/Feature', 'Modules/Blog/Tests/Unit'],
+            files: ['modules/shop/tests/SmokeTest.php'],
+            suffixes: ['Test.php'],
+        );
+
+        expect($paths->outside('tests'))->toBe(['modules/billing/tests', 'Modules/Blog/Tests', 'modules/shop/tests']);
+    });
+
+    it('returns nothing when every suite is inside the test path', function (): void {
+        $paths = new TestPaths(
+            directories: ['tests/Unit', 'tests/Feature'],
+            files: ['tests/SmokeTest.php'],
+            suffixes: ['Test.php'],
+        );
+
+        expect($paths->outside('tests'))->toBeEmpty();
+    });
+});
