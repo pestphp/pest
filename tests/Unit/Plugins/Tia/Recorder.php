@@ -4,6 +4,16 @@ declare(strict_types=1);
 
 use Pest\Plugins\Tia\Recorder;
 use Symfony\Component\Process\Process;
+use Tests\Fixtures\Tia\DatabaseTestCases\InheritsDatabaseTrait;
+use Tests\Fixtures\Tia\DatabaseTestCases\UsesDatabaseMigrations;
+use Tests\Fixtures\Tia\DatabaseTestCases\UsesDatabaseTransactions;
+use Tests\Fixtures\Tia\DatabaseTestCases\UsesDatabaseTruncation;
+use Tests\Fixtures\Tia\DatabaseTestCases\UsesLazilyRefreshDatabase;
+use Tests\Fixtures\Tia\DatabaseTestCases\UsesNoDatabaseTrait;
+use Tests\Fixtures\Tia\DatabaseTestCases\UsesProjectTrait;
+use Tests\Fixtures\Tia\DatabaseTestCases\UsesRefreshDatabase;
+
+require_once dirname(__DIR__, 3).'/Fixtures/Tia/DatabaseTestCases.inc';
 
 describe('activateLinkTracking()', function (): void {
     it('tracks tables without a coverage driver', function (): void {
@@ -140,5 +150,35 @@ describe('recordOnly()', function (): void {
         $recorder->endTest();
 
         expect($recorder->perTestFiles())->toBe(['/project/tests/Feature/KnownTest.php' => ['/project/app/Known.php']]);
+    });
+});
+
+describe('perTestUsesDatabase()', function (): void {
+    it('marks the tests that use the database', function (string $className): void {
+        $recorder = new Recorder;
+        $recorder->activateLinkTracking();
+
+        $recorder->beginTest($className, 'it stores an order', '/project/tests/Feature/OrderTest.php');
+        $recorder->endTest();
+
+        expect($recorder->perTestUsesDatabase())->toBe(['/project/tests/Feature/OrderTest.php' => true]);
+    })->with([
+        'DatabaseMigrations' => UsesDatabaseMigrations::class,
+        'DatabaseTransactions' => UsesDatabaseTransactions::class,
+        'DatabaseTruncation' => UsesDatabaseTruncation::class,
+        'LazilyRefreshDatabase' => UsesLazilyRefreshDatabase::class,
+        'RefreshDatabase' => UsesRefreshDatabase::class,
+        'a project trait that uses LazilyRefreshDatabase' => UsesProjectTrait::class,
+        'a parent class' => InheritsDatabaseTrait::class,
+    ]);
+
+    it('leaves out the tests that do not', function (): void {
+        $recorder = new Recorder;
+        $recorder->activateLinkTracking();
+
+        $recorder->beginTest(UsesNoDatabaseTrait::class, 'it stores an order', '/project/tests/Feature/OrderTest.php');
+        $recorder->endTest();
+
+        expect($recorder->perTestUsesDatabase())->toBeEmpty();
     });
 });
