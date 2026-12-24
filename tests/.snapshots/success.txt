@@ -2318,6 +2318,9 @@
   ✓ it watches the path that composer installed into the vendor directory the run loaded
   ✓ it watches the installed path and the locked path when they differ
   ✓ it reads a path that composer resolved as a literal path
+  ✓ it watches a package that the vendor directory links to a checkout in the repository
+  ✓ it reports a package that the vendor directory links outside the repository as unverifiable
+  ✓ it keeps an installed package that is no link out of the roots
   ✓ it reads the manifest and the lock file that the COMPOSER variable names
   ✓ it lists the ignored files when git is told to read every pathspec literally
   - it treats a network path as absolute on Windows → Network paths only exist on Windows.
@@ -3154,4 +3157,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 53 skipped, 2385 passed (5115 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 53 skipped, 2388 passed (5121 assertions)
