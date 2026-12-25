@@ -6,11 +6,13 @@ namespace Pest\Restarters;
 
 use Composer\XdebugHandler\XdebugHandler;
 use Pest\Contracts\Restarter;
+use Pest\Plugins\Parallel;
 use Pest\Plugins\Tia;
 use Pest\Plugins\Tia\ConfigurationFile;
 use Pest\Plugins\Tia\Fingerprint;
 use Pest\Plugins\Tia\Graph;
 use Pest\Plugins\Tia\Storage;
+use Pest\Support\Container;
 
 /**
  * @internal
@@ -83,6 +85,10 @@ final class XdebugRestarter implements Restarter
             return false;
         }
 
+        if (Parallel::isWorker()) {
+            return Tia::workersReplayWithoutRecording() && ! $this->workerWritesCoverageReport($arguments);
+        }
+
         if (! Tia::isEnabledForRun($arguments)) {
             return false;
         }
@@ -113,9 +119,24 @@ final class XdebugRestarter implements Restarter
             return false;
         }
 
-        return Fingerprint::structuralMatches(
+        if (! Fingerprint::structuralMatches(
             $graph->fingerprint(),
             Fingerprint::compute($projectRoot, ConfigurationFile::fromArguments($arguments), $arguments),
-        );
+        )) {
+            return false;
+        }
+
+        $tia = Container::getInstance()->get(Tia::class);
+        assert($tia instanceof Tia);
+
+        return ! $tia->replayNeedsCoverage($projectRoot, $arguments);
+    }
+
+    /**
+     * @param  array<int, string>  $arguments
+     */
+    private function workerWritesCoverageReport(array $arguments): bool
+    {
+        return array_any($arguments, fn (string $argument): bool => str_contains($argument, '--coverage-php'));
     }
 }
