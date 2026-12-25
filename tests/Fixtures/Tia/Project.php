@@ -167,6 +167,12 @@ final class Project
         return $this->run($directory, $workingDirectory, [], array_values($arguments));
     }
 
+    public static function canRecordWithCoverage(): bool
+    {
+        return extension_loaded('xdebug')
+            && ! filter_var((string) ini_get('pcov.enabled'), FILTER_VALIDATE_BOOL);
+    }
+
     /**
      * @param  array<string, string|false>  $environment
      */
