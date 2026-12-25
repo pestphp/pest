@@ -2520,6 +2520,14 @@
   - activate() → it keeps xdebug from tracing the vendor directory of the project → Xdebug is not installed.
   ✓ recordOnly() → it records only the test files it accepts
   ✓ recordOnly() → it records each test file again after a reset
+  ✓ perTestUsesDatabase() → it marks the tests that use the database with dataset "DatabaseMigrations"
+  ✓ perTestUsesDatabase() → it marks the tests that use the database with dataset "DatabaseTransactions"
+  ✓ perTestUsesDatabase() → it marks the tests that use the database with dataset "DatabaseTruncation"
+  ✓ perTestUsesDatabase() → it marks the tests that use the database with dataset "LazilyRefreshDatabase"
+  ✓ perTestUsesDatabase() → it marks the tests that use the database with dataset "RefreshDatabase"
+  ✓ perTestUsesDatabase() → it marks the tests that use the database with dataset "a project trait that uses LazilyRefreshDatabase"
+  ✓ perTestUsesDatabase() → it marks the tests that use the database with dataset "a parent class"
+  ✓ perTestUsesDatabase() → it leaves out the tests that do not
 
    PASS  Tests\Unit\Plugins\Tia\ResultKey
   ✓ it keys a result per dataset row rather than per method
@@ -3161,4 +3169,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 53 skipped, 2392 passed (5135 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 53 skipped, 2400 passed (5143 assertions)
