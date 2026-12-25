@@ -76,6 +76,14 @@ final class LoggingFileWrapper
         return feof($this->resource);
     }
 
+    /**
+     * @return resource
+     */
+    public function stream_cast(): mixed
+    {
+        return $this->resource;
+    }
+
     public function stream_close(): void
     {
         fclose($this->resource);
