@@ -120,7 +120,7 @@ it('restores default watches and removes custom watches on reset', function (): 
     $this->watchPatterns->reset();
     $this->watchPatterns->useDefaults(getcwd());
 
-    expect($this->watchPatterns->matchedDirectories(getcwd(), ['.env.testing']))->toBe(['tests'])
+    expect($this->watchPatterns->matchedDirectories(getcwd(), ['.env.testing']))->toBe(['tests', 'tests-external'])
         ->and($this->watchPatterns->matchedDirectories(getcwd(), ['custom/file.txt']))->toBeEmpty();
 });
 

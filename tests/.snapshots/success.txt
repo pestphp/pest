@@ -2569,6 +2569,9 @@
   ✓ isTestFile() → it matches an explicitly listed file
   ✓ isTestFile() → it honours a bare .php suffix
   ✓ isTestFile() → it does not require a dot before the suffix
+  ✓ outside() → it returns the suites outside the test path
+  ✓ outside() → it returns the test directory of a module once for all of its suites
+  ✓ outside() → it returns nothing when every suite is inside the test path
 
    WARN  Tests\Unit\Plugins\Tia\ViteDepsHelper
   ✓ it strips JSONC down to something JSON.parse accepts with ('plain-object')
@@ -3161,4 +3164,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 53 skipped, 2392 passed (5135 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 53 skipped, 2395 passed (5138 assertions)

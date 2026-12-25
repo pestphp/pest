@@ -73,6 +73,7 @@ final class WatchPatterns
     public function useDefaults(string $projectRoot): void
     {
         $testPath = TestSuite::getInstance()->testPath;
+        $testPaths = [$testPath, ...TestPaths::fromProjectRoot($projectRoot)->outside($testPath)];
 
         foreach (self::DEFAULTS as $class) {
             $default = new $class;
@@ -81,10 +82,12 @@ final class WatchPatterns
                 continue;
             }
 
-            foreach ($default->defaults($projectRoot, $testPath) as $key => $dirs) {
-                $this->defaultPatterns[$key] = array_values(array_unique(
-                    array_merge($this->defaultPatterns[$key] ?? [], $dirs),
-                ));
+            foreach ($testPaths as $path) {
+                foreach ($default->defaults($projectRoot, $path) as $key => $dirs) {
+                    $this->defaultPatterns[$key] = array_values(array_unique(
+                        array_merge($this->defaultPatterns[$key] ?? [], $dirs),
+                    ));
+                }
             }
         }
     }
