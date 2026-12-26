@@ -16,6 +16,8 @@ use Pest\PendingCalls\BeforeEachCall;
 use Pest\PendingCalls\DescribeCall;
 use Pest\PendingCalls\TestCall;
 use Pest\PendingCalls\UsesCall;
+use Pest\Property\Arbitrary;
+use Pest\Property\Property;
 use Pest\Repositories\DatasetsRepository;
 use Pest\Support\Backtrace;
 use Pest\Support\Container;
@@ -222,6 +224,16 @@ if (! function_exists('mutates')) {
         if (! is_array($paths)) {
             $configurationRepository->globalConfiguration('default')->class(...$targets); // @phpstan-ignore-line
         }
+    }
+}
+
+if (! function_exists('forAll')) {
+    /**
+     * @param  Arbitrary<mixed>  ...$arbitraries
+     */
+    function forAll(Arbitrary ...$arbitraries): Property
+    {
+        return new Property(array_values($arbitraries));
     }
 }
 
