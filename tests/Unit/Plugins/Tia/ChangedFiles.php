@@ -390,7 +390,8 @@ it('sees a whitespace change inside an external input', function (): void {
 
     file_put_contents($monorepo['root'].'/frontend/data.js', "export default \"a  b\";\n");
 
-    expect($changedFiles->changedSinceLastRun([], ['frontend/data.js'], $tree))->toBe([[], ['frontend/data.js']]);
+    expect($changedFiles->changedSinceLastRun([], ['frontend/data.js'], $tree, $tree))->toBe([[], []])
+        ->and($changedFiles->changedSinceLastRun([], ['frontend/data.js'], $tree, []))->toBe([[], ['frontend/data.js']]);
 })->skipOnWindows();
 
 it('reports a changed file whose name looks like a pathspec', function (): void {
@@ -433,10 +434,16 @@ it('reports no change for an external input it cannot read', function (): void {
 
 it('keeps a snapshotted file whose name is a number as a string', function (): void {
     $project = Project::make();
+    $changedFiles = new ChangedFiles($project->path());
+    $missing = $changedFiles->snapshotTree(['123']);
 
     file_put_contents($project->path('123'), "changed\n");
+    $present = $changedFiles->snapshotTree(['123']);
 
-    expect(new ChangedFiles($project->path())->filterUnchangedSinceLastRun([], ['123' => 'stale']))->toBe(['123']);
+    expect($changedFiles->filterUnchangedSinceLastRun([], ['123' => 'stale'], []))->toBe(['123'])
+        ->and($changedFiles->filterUnchangedSinceLastRun([], $present, []))->toBeEmpty()
+        ->and($changedFiles->filterUnchangedSinceLastRun([], $present, $missing))->toBe(['123'])
+        ->and($changedFiles->filterUnchangedSinceLastRun([], $missing, $missing))->toBe(['123']);
 });
 
 it('keeps a branch whose name is a number as a string', function (): void {

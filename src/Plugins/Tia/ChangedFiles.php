@@ -93,9 +93,10 @@ final class ChangedFiles
     /**
      * @param  array<int, string>  $files  project-relative paths.
      * @param  array<string, string>  $lastRunTree  path → content hash from last run.
+     * @param  array<string, string>  $currentTree
      * @return array<int, string>
      */
-    public function filterUnchangedSinceLastRun(array $files, array $lastRunTree): array
+    public function filterUnchangedSinceLastRun(array $files, array $lastRunTree, array $currentTree): array
     {
         if ($lastRunTree === []) {
             return $files;
@@ -111,9 +112,9 @@ final class ChangedFiles
 
         foreach (Arr::stringKeys($candidates) as $file) {
             $snapshot = $lastRunTree[$file] ?? null;
-            $current = $this->currentHash($file);
+            $current = $currentTree[$file] ?? $this->currentHash($file);
 
-            if ($snapshot === null || $current === null || $current !== $snapshot) {
+            if ($snapshot === null || $current === null || $current === '' || $current !== $snapshot) {
                 $remaining[] = $file;
             }
         }
@@ -176,15 +177,16 @@ final class ChangedFiles
      * @param  array<int, string>  $files
      * @param  array<int, string>  $repositoryRelativeInputs
      * @param  array<string, string>  $lastRunTree
+     * @param  array<string, string>  $currentTree
      * @return array{0: array<int, string>, 1: array<int, string>}
      */
-    public function changedSinceLastRun(array $files, array $repositoryRelativeInputs, array $lastRunTree): array
+    public function changedSinceLastRun(array $files, array $repositoryRelativeInputs, array $lastRunTree, array $currentTree): array
     {
         $parent = $this->parentPath();
         $projectFiles = [];
         $externalInputsChanged = [];
 
-        foreach ($this->filterUnchangedSinceLastRun([...$files, ...$this->externalKeys($repositoryRelativeInputs)], $lastRunTree) as $file) {
+        foreach ($this->filterUnchangedSinceLastRun([...$files, ...$this->externalKeys($repositoryRelativeInputs)], $lastRunTree, $currentTree) as $file) {
             if ($parent !== '' && str_starts_with($file, $parent)) {
                 $externalInputsChanged[] = substr($file, strlen($parent));
             } else {

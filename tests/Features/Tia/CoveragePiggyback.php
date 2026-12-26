@@ -186,6 +186,7 @@ test('a coverage report adds a new dependency to the edges of an existing graph'
     $edges = array_map(fn (int $id): string => $graph['files'][$id], $graph['edges']['tests/Unit/GreeterTest.php']);
 
     expect($result->exitCode)->toBe(0, $result->describe())
+        ->and($graph['baselines']['master']['tree'])->toHaveKey('app/Greeter.php')
         ->and($edges)->toContain('app/Greeter.php')
         ->and($edges)->toContain('app/Calculator.php');
 })->with(Project::SEQUENTIAL_AND_PARALLEL)->skipOnWindows()->skip(! Coverage::isAvailable(), 'Coverage is not available');
