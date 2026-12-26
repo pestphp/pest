@@ -178,7 +178,8 @@ final class DatasetsRepository
                 return false;
             }
 
-            return str_starts_with($currentTestFile, $datasetScope);
+            return $currentTestFile === $datasetScope
+                || str_starts_with($currentTestFile, $datasetScope.DIRECTORY_SEPARATOR);
         }, ARRAY_FILTER_USE_KEY);
 
         /** @var string|null $closestScopeDatasetKey */
