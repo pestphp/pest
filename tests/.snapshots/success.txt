@@ -928,6 +928,10 @@
   ✓ not failures
   ✓ not failures with multiple needles (all failing)
   ✓ not failures with multiple needles (some failing)
+  ✓ not passes with multiple needles
+  ✓ not failures with multiple needles (one failing)
+  ✓ not failures with multiple needles on strings (one failing)
+  ✓ not failures without needles
 
    PASS  Tests\Features\Expect\toContainEqual
   ✓ passes arrays
@@ -938,6 +942,9 @@
   ✓ not failures
   ✓ not failures with multiple needles (all failing)
   ✓ not failures with multiple needles (some failing)
+  ✓ not passes with multiple needles
+  ✓ not failures with multiple needles (one failing)
+  ✓ not failures without needles
 
    PASS  Tests\Features\Expect\toContainOnlyInstancesOf
   ✓ pass
@@ -1216,6 +1223,8 @@
   ✓ a missing local import is refused even when a sibling schema has its file name with dataset "beside the main schema"
   ✓ a nested import resolves from the directory of the schema that declares it with dataset "two decimal places"
   ✓ a nested import resolves from the directory of the schema that declares it with dataset "three decimal places"
+  ✓ a local import that libxml gives as a file URI resolves with dataset "one slash"
+  ✓ a local import that libxml gives as a file URI resolves with dataset "three slashes"
   ✓ the errors that libxml queued before the validation stay in its queue
   ✓ the validation leaves no error in the queue when libxml does not queue errors
   ✓ a document that fails the validation without a libxml error fails
@@ -3209,4 +3218,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 53 skipped, 2438 passed (10409 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 53 skipped, 2447 passed (10431 assertions)
