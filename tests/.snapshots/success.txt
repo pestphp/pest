@@ -1685,6 +1685,11 @@
   ✓ uses dataset with ('ScopedDatasets/Datasets/Scoped.php')
   ✓ the right dataset is taken
 
+   PASS  Tests\Features\ScopedDatasets\DirectorySibling\TestFileInSiblingDirectory
+  ✓ uses dataset with (1)
+  ✓ uses dataset with (2)
+  ✓ the right dataset is taken
+
    PASS  Tests\Features\ScopedDatasets\TestFileOutOfScope
   ✓ uses dataset with (1)
   ✓ uses dataset with (2)
@@ -3177,4 +3182,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 53 skipped, 2408 passed (5156 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 53 skipped, 2411 passed (5159 assertions)
