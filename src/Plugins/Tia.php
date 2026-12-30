@@ -49,6 +49,7 @@ use Pest\TestSuite;
 use PHPUnit\Framework\TestStatus\TestStatus;
 use PHPUnit\TestRunner\TestResult\Facade as TestResultFacade;
 use Symfony\Component\Console\Output\OutputInterface;
+use Throwable;
 
 /**
  * @internal
@@ -395,6 +396,12 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
         }
 
         return getenv(self::ENV_MUTATION_TESTING) !== false;
+    }
+
+    public static function workersReplayWithoutRecording(): bool
+    {
+        return (string) Parallel::getGlobal(self::REPLAYING_GLOBAL) === '1'
+            && (string) Parallel::getGlobal(self::RECORDING_GLOBAL) !== '1';
     }
 
     public static function recordsEdgesInWorkers(): bool
@@ -1331,31 +1338,80 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
 
     /**
      * @param  array<int, string>  $arguments
-     * @return array<int, string>
      */
-    private function enterReplayMode(Graph $graph, string $projectRoot, array $arguments): array
+    public function replayNeedsCoverage(string $projectRoot, array $arguments): bool
+    {
+        try {
+            $this->resolveBranch($projectRoot);
+
+            $json = $this->state->read(self::KEY_GRAPH);
+            $graph = $json === null ? null : Graph::decode($json, $projectRoot);
+
+            if (! $graph instanceof Graph) {
+                return true;
+            }
+
+            $graph->setFallbackBranch($this->fallbackBranch);
+
+            $replayChanges = $this->replayChanges($graph, $projectRoot, $arguments);
+        } catch (Throwable) {
+            return true;
+        }
+
+        if ($replayChanges === null) {
+            return true;
+        }
+
+        return $replayChanges['external'] !== []
+            || $this->phpFiles($replayChanges['outsideProject']) !== []
+            || $this->hasProjectPhpSourceChanges($projectRoot, $replayChanges['changed']);
+    }
+
+    /**
+     * @param  array<int, string>  $arguments
+     * @return array{changed: array<int, string>, outsideProject: array<int, string>, external: array<int, string>}|null
+     */
+    private function replayChanges(Graph $graph, string $projectRoot, array $arguments): ?array
     {
         $changedFiles = new ChangedFiles($projectRoot);
 
-        $branchSha = $graph->recordedAtSha($this->branch);
-        $changed = $changedFiles->since($branchSha);
+        $changed = $changedFiles->since($graph->recordedAtSha($this->branch));
 
         if ($changed === null) {
-            Panic::with(new TiaBaselineCommitMissing((string) $branchSha));
+            return null;
         }
 
         $outsideProject = $changedFiles->outsideProject();
 
         [$changed, $changedExternalInputs] = $changedFiles->changedSinceLastRun(
             $changed,
-            ExternalSources::ignoredInputs($projectRoot, $this->originalArguments),
+            ExternalSources::ignoredInputs($projectRoot, $arguments),
             $graph->lastRunTree($this->branch),
         );
 
-        $externalChanges = array_values(array_unique([
-            ...ExternalSources::matching($projectRoot, $outsideProject, $this->originalArguments),
-            ...$changedExternalInputs,
-        ]));
+        return [
+            'changed' => $changed,
+            'outsideProject' => $outsideProject,
+            'external' => array_values(array_unique([
+                ...ExternalSources::matching($projectRoot, $outsideProject, $arguments),
+                ...$changedExternalInputs,
+            ])),
+        ];
+    }
+
+    /**
+     * @param  array<int, string>  $arguments
+     * @return array<int, string>
+     */
+    private function enterReplayMode(Graph $graph, string $projectRoot, array $arguments): array
+    {
+        $replayChanges = $this->replayChanges($graph, $projectRoot, $this->originalArguments);
+
+        if ($replayChanges === null) {
+            Panic::with(new TiaBaselineCommitMissing((string) $graph->recordedAtSha($this->branch)));
+        }
+
+        ['changed' => $changed, 'outsideProject' => $outsideProject, 'external' => $externalChanges] = $replayChanges;
 
         if ($externalChanges !== []) {
             $this->renderBadge('WARN', sprintf(
@@ -1407,7 +1463,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
             return $this->runFullSuiteForPhpChangesOutsideProject($phpChangesOutsideProject, $arguments);
         }
 
-        $hasProjectPhpSourceChanges = $this->hasProjectPhpSourceChanges($changed);
+        $hasProjectPhpSourceChanges = $this->hasProjectPhpSourceChanges($projectRoot, $changed);
         $coverageAvailable = $this->piggybackCoverage || $this->recorder->driverAvailable();
 
         if ($hasProjectPhpSourceChanges && ! $coverageAvailable) {
@@ -2681,7 +2737,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
     /**
      * @param  array<int, string>  $changedFiles
      */
-    private function hasProjectPhpSourceChanges(array $changedFiles): bool
+    private function hasProjectPhpSourceChanges(string $projectRoot, array $changedFiles): bool
     {
         foreach ($changedFiles as $rel) {
             if (! str_ends_with($rel, '.php')) {
@@ -2704,7 +2760,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
                 continue;
             }
 
-            if (! is_file(TestSuite::getInstance()->rootPath.DIRECTORY_SEPARATOR.$rel)) {
+            if (! is_file($projectRoot.DIRECTORY_SEPARATOR.$rel)) {
                 continue;
             }
 
