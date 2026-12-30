@@ -1953,6 +1953,8 @@
   ✓ mergeAndReportShardsCoverage fails instead of reporting a partial total
   ✓ mergeAndReportShardsCoverage fails when a shard wrote no file
   ✓ mergeAndReportShardsCoverage fails when a file belongs to another number of shards
+  ✓ countShardsInSuite rejects an extra shard outside the range with ('0-of-2.cov')
+  ✓ countShardsInSuite rejects an extra shard outside the range with ('3-of-2.cov')
   ✓ mergeAndReportShardsCoverage merges two shards into one total
   ✓ a shard run names the merge step for a threshold with dataset "min"
   ✓ a shard run names the merge step for a threshold with dataset "exactly"
@@ -2526,6 +2528,14 @@
   - activate() → it keeps xdebug from tracing the vendor directory of the project → Xdebug is not installed.
   ✓ recordOnly() → it records only the test files it accepts
   ✓ recordOnly() → it records each test file again after a reset
+  ✓ perTestUsesDatabase() → it marks the tests that use the database with dataset "DatabaseMigrations"
+  ✓ perTestUsesDatabase() → it marks the tests that use the database with dataset "DatabaseTransactions"
+  ✓ perTestUsesDatabase() → it marks the tests that use the database with dataset "DatabaseTruncation"
+  ✓ perTestUsesDatabase() → it marks the tests that use the database with dataset "LazilyRefreshDatabase"
+  ✓ perTestUsesDatabase() → it marks the tests that use the database with dataset "RefreshDatabase"
+  ✓ perTestUsesDatabase() → it marks the tests that use the database with dataset "a project trait that uses LazilyRefreshDatabase"
+  ✓ perTestUsesDatabase() → it marks the tests that use the database with dataset "a parent class"
+  ✓ perTestUsesDatabase() → it leaves out the tests that do not
 
    PASS  Tests\Unit\Plugins\Tia\ResultKey
   ✓ it keys a result per dataset row rather than per method
@@ -3167,4 +3177,4 @@
   ✓ pass with dataset with ('my-datas-set-value')
   ✓ within describe → pass with dataset with ('my-datas-set-value')
 
-  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 53 skipped, 2398 passed (5144 assertions)
+  Tests:    2 deprecated, 4 warnings, 5 incomplete, 2 notices, 40 todos, 53 skipped, 2408 passed (5156 assertions)
