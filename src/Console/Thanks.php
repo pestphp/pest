@@ -69,13 +69,13 @@ final readonly class Thanks
 
         if ($wantsToSupport === true) {
             if (PHP_OS_FAMILY === 'Darwin') {
-                exec('open https://github.com/pestphp/pest');
+                exec('open https://github.com/pestphp/pest > /dev/null 2>&1');
             }
             if (PHP_OS_FAMILY === 'Windows') {
-                exec('start https://github.com/pestphp/pest');
+                exec('start https://github.com/pestphp/pest > NUL 2>&1');
             }
             if (PHP_OS_FAMILY === 'Linux') {
-                exec('xdg-open https://github.com/pestphp/pest');
+                exec('xdg-open https://github.com/pestphp/pest > /dev/null 2>&1');
             }
         }
     }

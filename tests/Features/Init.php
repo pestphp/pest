@@ -91,6 +91,43 @@ test('init writes the plain stubs when only a tool bundled in a PHAR installs La
     }
 })->skipOnWindows();
 
+test('init hides the output of the browser opener when starring is accepted', function (): void {
+    $root = makeInitProject();
+
+    try {
+        $openerLog = $root.DIRECTORY_SEPARATOR.'opener.log';
+        $openerBin = $root.DIRECTORY_SEPARATOR.'opener-bin';
+
+        mkdir($openerBin);
+
+        $browserError = '[181076:181076:0100/000000.413813:ERROR:content/zygote/zygote_linux.cc:662] write: Broken pipe (32)';
+
+        foreach (['xdg-open', 'open'] as $opener) {
+            $path = $openerBin.DIRECTORY_SEPARATOR.$opener;
+
+            file_put_contents($path, implode("\n", [
+                '#!/bin/sh',
+                'printf "%s\n" "$1" >> '.escapeshellarg($openerLog),
+                'echo '.escapeshellarg($browserError).' >&2',
+                '',
+            ]));
+
+            chmod($path, 0755);
+        }
+
+        $process = runInitProjectAnswering("yes\n", [
+            'PATH' => $openerBin.PATH_SEPARATOR.getenv('PATH'),
+        ], $root, '--init');
+
+        expect($process->getExitCode())->toBe(0)
+            ->and($process->getErrorOutput())->toContain('Wanna show Pest some love')
+            ->and($process->getErrorOutput())->not->toContain('Broken pipe')
+            ->and(file_get_contents($openerLog))->toContain('https://github.com/pestphp/pest');
+    } finally {
+        removeInitProject($root);
+    }
+})->skipOnWindows();
+
 function makeInitProject(): string
 {
     $root = sys_get_temp_dir().DIRECTORY_SEPARATOR.'pest-init-'.bin2hex(random_bytes(4));
@@ -208,6 +245,29 @@ function runInitProjectWithPhpOptions(array $phpOptions, string $root, string ..
         ],
     );
 
+    $process->setTimeout(60);
+    $process->run();
+
+    return $process;
+}
+
+/**
+ * @param  array<string, string|false>  $environment
+ */
+function runInitProjectAnswering(string $input, array $environment, string $root, string ...$command): Process
+{
+    $process = new Process(
+        [PHP_BINARY, 'run.php', ...$command],
+        $root,
+        [
+            'PEST_NO_SUPPORT' => false,
+            'COLLISION_PRINTER' => 'DefaultPrinter',
+            'COLLISION_IGNORE_DURATION' => 'true',
+            ...$environment,
+        ],
+    );
+
+    $process->setInput($input);
     $process->setTimeout(60);
     $process->run();
 
