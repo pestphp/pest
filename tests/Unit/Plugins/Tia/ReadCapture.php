@@ -207,6 +207,135 @@ describe('the file wrapper', function (): void {
         }
     });
 
+    it('hands files to a subprocess while a test records', function (): void {
+        $directory = sys_get_temp_dir().DIRECTORY_SEPARATOR.'pest-read-capture-'.bin2hex(random_bytes(8));
+        mkdir($directory);
+
+        file_put_contents($directory.'/input.txt', 'from the input');
+        file_put_contents($directory.'/errors.txt', 'kept, ');
+
+        $exitCode = null;
+
+        try {
+            tiaReadCaptureLinks(function () use ($directory, &$exitCode): void {
+                $process = proc_open(
+                    [PHP_BINARY, '-r', 'fwrite(STDOUT, stream_get_contents(STDIN)); fwrite(STDERR, "appended"); exit(3);'],
+                    [
+                        ['file', $directory.'/input.txt', 'r'],
+                        ['file', $directory.'/output.txt', 'w'],
+                        ['file', $directory.'/errors.txt', 'a'],
+                    ],
+                    $pipes,
+                );
+
+                $exitCode = is_resource($process) ? proc_close($process) : null;
+            });
+
+            expect($exitCode)->toBe(3)
+                ->and(file_get_contents($directory.'/output.txt'))->toBe('from the input')
+                ->and(file_get_contents($directory.'/errors.txt'))->toBe('kept, appended');
+        } finally {
+            array_map(unlink(...), glob($directory.'/*') ?: []);
+            rmdir($directory);
+        }
+    });
+
+    it('keeps files opened after a subprocess usable while a test records', function (): void {
+        $directory = sys_get_temp_dir().DIRECTORY_SEPARATOR.'pest-read-capture-'.bin2hex(random_bytes(8));
+        mkdir($directory);
+
+        $contents = [];
+        $handles = [];
+
+        try {
+            tiaReadCaptureLinks(function () use ($directory, &$handles): void {
+                foreach (range(1, 3) as $i) {
+                    $process = proc_open([PHP_BINARY, '-r', ''], [1 => ['file', $directory.'/output.txt', 'w']], $pipes);
+                    assert(is_resource($process));
+
+                    $handle = fopen($directory.'/'.$i.'.txt', 'w+b');
+                    assert(is_resource($handle));
+
+                    proc_close($process);
+
+                    $handles[$i] = $handle;
+                }
+            });
+
+            foreach ($handles as $i => $handle) {
+                fwrite($handle, (string) $i);
+                rewind($handle);
+                $contents[] = fread($handle, 8);
+                fclose($handle);
+            }
+        } finally {
+            array_map(unlink(...), glob($directory.'/*') ?: []);
+            rmdir($directory);
+        }
+
+        expect($contents)->toBe(['1', '2', '3']);
+    });
+
+    it('releases the files handed to a subprocess while a test records', function (): void {
+        $path = sys_get_temp_dir().DIRECTORY_SEPARATOR.'pest-read-capture-'.bin2hex(random_bytes(8));
+        $open = [];
+
+        tiaReadCaptureLinks(function () use ($path, &$open): void {
+            foreach (range(1, 5) as $ignored) {
+                $process = proc_open([PHP_BINARY, '-r', ''], [1 => ['file', $path, 'w'], 2 => ['file', $path, 'a']], $pipes);
+                assert(is_resource($process));
+                proc_close($process);
+
+                $open[] = [
+                    'descriptors' => count(glob('/dev/fd/*') ?: []),
+                    'streams' => count(get_resources('stream')),
+                ];
+            }
+        });
+
+        $streams = count(get_resources('stream'));
+
+        unlink($path);
+
+        expect($open[4])->toBe($open[0])
+            ->and($streams)->toBeLessThan($open[4]['streams']);
+    });
+
+    it('closes every other file while a test records', function (Closure $use): void {
+        $path = sys_get_temp_dir().DIRECTORY_SEPARATOR.'pest-read-capture-'.bin2hex(random_bytes(8));
+        $before = 0;
+        $after = 0;
+
+        tiaReadCaptureLinks(function () use ($use, $path, &$before, &$after): void {
+            $before = count(get_resources('stream'));
+
+            $use($path);
+
+            $after = count(get_resources('stream'));
+        });
+
+        unlink($path);
+
+        expect($after)->toBe($before);
+    })->with([
+        'passed to proc_open() as a resource' => function (string $path): void {
+            $handle = fopen($path, 'w+b');
+            assert(is_resource($handle));
+
+            $process = proc_open([PHP_BINARY, '-r', 'echo 1;'], [1 => $handle], $pipes);
+            assert(is_resource($process));
+            proc_close($process);
+            fclose($handle);
+        },
+        'opened by gzopen()' => function (string $path): void {
+            $handle = gzopen($path, 'wb');
+            assert(is_resource($handle));
+
+            gzwrite($handle, 'compressed');
+            gzclose($handle);
+        },
+    ]);
+
     it('reports a missing path to the error handler as plain PHP does while a test records', function (): void {
         $missing = sys_get_temp_dir().DIRECTORY_SEPARATOR.'pest-read-capture-missing-'.bin2hex(random_bytes(8));
         $warnings = [];
@@ -473,6 +602,21 @@ describe('a wrapper already registered for file://', function (): void {
 
         expect($links)->toBeEmpty()
             ->and($includes)->not->toBeEmpty();
+    });
+
+    it('hands files to a subprocess', function (): void {
+        $path = sys_get_temp_dir().DIRECTORY_SEPARATOR.'pest-read-capture-'.bin2hex(random_bytes(8));
+
+        tiaReadCaptureLinks(function () use ($path): void {
+            $process = proc_open([PHP_BINARY, '-r', 'echo "written";'], [1 => ['file', $path, 'w']], $pipes);
+            assert(is_resource($process));
+            proc_close($process);
+        });
+
+        $contents = file_get_contents($path);
+        unlink($path);
+
+        expect($contents)->toBe('written');
     });
 
     it('is registered again after the test', function (): void {
