@@ -628,7 +628,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
 
         $this->piggybackCoverage = $isWorker
             ? (string) Parallel::getGlobal(self::PIGGYBACK_COVERAGE_GLOBAL) === '1'
-            : $this->coverageReportActive();
+            : $this->coverageReportActive() && ! $this->canRecordWithCoverage();
 
         $projectRoot = TestSuite::getInstance()->rootPath;
 
@@ -1026,7 +1026,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
             return $arguments;
         }
 
-        $coverageCacheOwned = $this->piggybackCoverage && $this->pestCoverageActive();
+        $coverageCacheOwned = $this->pestCoverageActive();
 
         if ($coverageCacheOwned) {
             $this->state->write(self::KEY_COVERAGE_MARKER, '');
@@ -1734,7 +1734,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
             return $arguments;
         }
 
-        if (! $this->piggybackCoverage && ! in_array('--no-coverage', $arguments, true)) {
+        if (! $this->coverageReportActive() && ! in_array('--no-coverage', $arguments, true)) {
             $arguments = $this->pushArgument('--no-coverage', $arguments);
         }
 
@@ -2473,6 +2473,14 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
         }
 
         return array_any(self::COVERAGE_REPORT_FLAGS, fn (string $flag): bool => $this->hasArgument($flag, $this->originalArguments));
+    }
+
+    private function canRecordWithCoverage(): bool
+    {
+        return $this->recorder->canRecordWithCoverage()
+            && ! $this->hasArgument('--path-coverage', $this->originalArguments)
+            && ! $this->hasArgument('--branch-coverage', $this->originalArguments)
+            && $this->configuration?->narrowsCoverage(TestSuite::getInstance()->rootPath) === false;
     }
 
     private function pestCoverageActive(): bool

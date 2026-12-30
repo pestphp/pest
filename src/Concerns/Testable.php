@@ -295,6 +295,8 @@ trait Testable
         } finally {
             parent::tearDown();
 
+            Container::getInstance()->get(Recorder::class)->endTestWithCoverage();
+
             TestSuite::getInstance()->test = null;
         }
     }

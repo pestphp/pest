@@ -101,6 +101,23 @@ final readonly class ConfigurationFile
         return SourceScope::fromSource($projectRoot, $source, $this->coverageFilter);
     }
 
+    public function narrowsCoverage(string $projectRoot): bool
+    {
+        $path = $this->suppressed ? null : ($this->path ?? $this->defaultIn($projectRoot));
+
+        if ($path === null) {
+            return false;
+        }
+
+        try {
+            $coverage = new Loader($this->silentEmitter())->load($path)->codeCoverage();
+        } catch (Throwable) {
+            return true;
+        }
+
+        return $coverage->hasDriver() || $coverage->pathCoverage() || $coverage->branchCoverage();
+    }
+
     public function bootstrapFingerprint(string $projectRoot): ?string
     {
         return $this->bootstrap === null ? null : $this->relativeTo($projectRoot, $this->bootstrap);

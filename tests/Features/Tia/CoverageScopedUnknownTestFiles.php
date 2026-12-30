@@ -58,7 +58,7 @@ test('a coverage replay does not narrow the edges of a test file the graph does 
 
     expect($coverage->exitCode)->toBe(0, $coverage->describe())
         ->and($coverage->uncached())->toBe(1, $coverage->describe())
-        ->and($project->graph()['edges'] ?? [])->not->toHaveKey('tests/Integration/WelcomeTest.php');
+        ->and(isset($project->graph()['edges']['tests/Integration/WelcomeTest.php']))->toBe(Project::canRecordWithCoverage());
 
     $project->write('support/salutation.php', <<<'PHP'
         <?php
@@ -95,5 +95,5 @@ test('a coverage replay with affected test files does not mark a test file the g
     expect($coverage->exitCode)->toBe(0, $coverage->describe())
         ->and($coverage->affected())->toBeGreaterThan(0, $coverage->describe())
         ->and($coverage->uncached())->toBe(1, $coverage->describe())
-        ->and($project->graph()['edges'] ?? [])->not->toHaveKey('tests/Integration/WelcomeTest.php');
+        ->and(isset($project->graph()['edges']['tests/Integration/WelcomeTest.php']))->toBe(Project::canRecordWithCoverage());
 })->with(Project::SEQUENTIAL_AND_PARALLEL)->skipOnWindows()->skip(! Coverage::isAvailable(), 'Coverage is not available');
