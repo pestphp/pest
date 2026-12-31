@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Pest\Exceptions\InvalidArgumentException;
 use Pest\Exceptions\InvalidExpectationValue;
+use Pest\Support\LocalSchemaLoader;
 use Pest\Support\XmlSchema;
 use PHPUnit\Framework\ExpectationFailedException;
 
@@ -95,6 +96,16 @@ test('a nested import resolves from the directory of the schema that declares it
 })->with([
     'two decimal places' => ['1230.50', true],
     'three decimal places' => ['1230.505', false],
+]);
+
+test('a local import that libxml gives as a file URI resolves', function (string $scheme): void {
+    $path = fixture('XmlSchema/types.xsd');
+    $uri = $scheme.'/'.ltrim(str_replace(DIRECTORY_SEPARATOR, '/', $path), '/');
+
+    expect(new LocalSchemaLoader(dirname($path))(null, $uri, []))->toBe($path);
+})->with([
+    'one slash' => ['file:'],
+    'three slashes' => ['file://'],
 ]);
 
 test('the errors that libxml queued before the validation stay in its queue', function (): void {
