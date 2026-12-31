@@ -11,6 +11,7 @@ use ParaTest\JUnit\LogMerger;
 use ParaTest\JUnit\Writer;
 use ParaTest\Options;
 use ParaTest\RunnerInterface;
+use ParaTest\TestDox\TestDoxResultsMerger;
 use ParaTest\WrapperRunner\MissingResultsException;
 use ParaTest\WrapperRunner\SuiteLoader;
 use ParaTest\WrapperRunner\WrapperWorker;
@@ -25,11 +26,15 @@ use Pest\TestSuite;
 use PHPUnit\Event\Facade as EventFacade;
 use PHPUnit\Event\Test\AfterLastTestMethodFailed;
 use PHPUnit\Event\TestRunner\WarningTriggered;
+use PHPUnit\Logging\TestDox\HtmlRenderer as TestDoxHtmlRenderer;
+use PHPUnit\Logging\TestDox\PlainTextRenderer as TestDoxPlainTextRenderer;
+use PHPUnit\Logging\TestDox\TestResultCollection as TestDoxResultCollection;
 use PHPUnit\Runner\CodeCoverage;
 use PHPUnit\Runner\TestRunHistory\DefaultTestRunHistory;
 use PHPUnit\TestRunner\TestResult\Facade as TestResultFacade;
 use PHPUnit\TestRunner\TestResult\TestResult;
 use PHPUnit\TextUI\Configuration\CodeCoverageFilterRegistry;
+use PHPUnit\TextUI\Output\DefaultPrinter;
 use PHPUnit\Util\ExcludeList;
 use ReflectionProperty;
 use RuntimeException;
@@ -532,14 +537,17 @@ final class WrapperRunner implements RunnerInterface
             $resultCacheSum->persist();
         }
 
+        $testdoxResults = (new TestDoxResultsMerger)->getResultsFromTestdoxFiles($this->testdoxFiles);
+
         $this->printer->printResults(
             $testResultSum,
             $this->teamcityFiles,
-            $this->testdoxFiles,
+            $testdoxResults,
             $this->timer->stop(),
         );
         $this->generateCodeCoverageReports();
         $this->generateLogs();
+        $this->generateTestDoxLogs($testdoxResults);
 
         $exitcode = Result::exitCode($this->options->configuration, $testResultSum);
 
@@ -669,6 +677,20 @@ final class WrapperRunner implements RunnerInterface
             $testSuite,
             $this->options->configuration->logfileJunit(),
         );
+    }
+
+    /** @param  array<class-string, TestDoxResultCollection>  $testdoxResults */
+    private function generateTestDoxLogs(array $testdoxResults): void
+    {
+        if ($this->options->configuration->hasLogfileTestdoxText()) {
+            DefaultPrinter::from($this->options->configuration->logfileTestdoxText())
+                ->print((new TestDoxPlainTextRenderer)->render($testdoxResults));
+        }
+
+        if ($this->options->configuration->hasLogfileTestdoxHtml()) {
+            DefaultPrinter::from($this->options->configuration->logfileTestdoxHtml())
+                ->print((new TestDoxHtmlRenderer)->render($testdoxResults));
+        }
     }
 
     /** @param  list<SplFileInfo>  $files */
