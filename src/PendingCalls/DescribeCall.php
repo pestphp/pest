@@ -60,7 +60,7 @@ final class DescribeCall
             $this->currentBeforeEachCall = new BeforeEachCall(TestSuite::getInstance(), $this->filename);
 
             $this->currentBeforeEachCall->describing = array_merge(
-                DescribeCall::describing(),
+                self::describing(),
                 [$this->description]
             );
         }

@@ -5,19 +5,19 @@ declare(strict_types=1);
 use Pest\Expectations\OppositeExpectation;
 use PHPUnit\Framework\ExpectationFailedException;
 
-it('throw expectation failed exception with string argument', function (): void {
+it('throw expectation failed exception with string argument', function (): never {
     $expectation = new OppositeExpectation(expect('foo'));
 
     $expectation->throwExpectationFailedException('toBe', 'bar');
 })->throws(ExpectationFailedException::class, "Expecting 'foo' not to be 'bar'.");
 
-it('throw expectation failed exception with array argument', function (): void {
+it('throw expectation failed exception with array argument', function (): never {
     $expectation = new OppositeExpectation(expect('foo'));
 
     $expectation->throwExpectationFailedException('toBe', ['bar']);
 })->throws(ExpectationFailedException::class, "Expecting 'foo' not to be 'bar'.");
 
-it('does not truncate long string arguments in error message', function (): void {
+it('does not truncate long string arguments in error message', function (): never {
     $expectation = new OppositeExpectation(expect('foo'));
 
     $longMessage = 'Very long error message. Very long error message. Very long error message.';

@@ -1,5 +1,7 @@
 <?php
 
+use PHPUnit\Framework\TestCase;
+
 function addUser(): void
 {
     test()->user = 'nuno';
@@ -39,7 +41,7 @@ it('allows to call underlying protected/private methods', function (): void {
 
 it('throws error if method do not exist', function (): void {
     test()->foo();
-})->throws(ReflectionException::class, 'Call to undefined method PHPUnit\Framework\TestCase::foo()');
+})->throws(ReflectionException::class, 'Call to undefined method '.TestCase::class.'::foo()');
 
 it('can forward unexpected calls to any global function')->_assertThat();
 

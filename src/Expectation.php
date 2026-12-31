@@ -75,7 +75,7 @@ final class Expectation
      * @param  TAndValue  $value
      * @return self<TAndValue>
      */
-    public function and(mixed $value): Expectation
+    public function and(mixed $value): self
     {
         return $value instanceof self ? $value : new self($value);
     }
@@ -83,7 +83,7 @@ final class Expectation
     /**
      * @return self<array<int|string, mixed>|bool|float|int|string|null>
      */
-    public function json(): Expectation
+    public function json(): self
     {
         if (! is_string($this->value)) {
             InvalidExpectationValue::expected('string');
@@ -134,7 +134,7 @@ final class Expectation
      * @param  (Closure(TValue): bool)|bool  $condition
      * @return self<TValue>
      */
-    public function ddWhen(Closure|bool $condition, mixed ...$arguments): Expectation
+    public function ddWhen(Closure|bool $condition, mixed ...$arguments): self
     {
         $condition = $condition instanceof Closure ? $condition($this->value) : $condition;
 
@@ -149,7 +149,7 @@ final class Expectation
      * @param  (Closure(TValue): bool)|bool  $condition
      * @return self<TValue>
      */
-    public function ddUnless(Closure|bool $condition, mixed ...$arguments): Expectation
+    public function ddUnless(Closure|bool $condition, mixed ...$arguments): self
     {
         $condition = $condition instanceof Closure ? $condition($this->value) : $condition;
 
@@ -278,7 +278,7 @@ final class Expectation
      * @param  callable(Expectation<TValue>): mixed  $callback
      * @return self<TValue>
      */
-    public function unless(callable|bool $condition, callable $callback): Expectation
+    public function unless(callable|bool $condition, callable $callback): self
     {
         $condition = is_callable($condition)
             ? $condition
@@ -309,13 +309,13 @@ final class Expectation
      * @param  array<int, mixed>  $parameters
      * @return Expectation<TValue>|HigherOrderExpectation<Expectation<TValue>, TValue>
      */
-    public function __call(string $method, array $parameters): Expectation|HigherOrderExpectation|PendingArchExpectation|ArchExpectation
+    public function __call(string $method, array $parameters): self|HigherOrderExpectation|PendingArchExpectation|ArchExpectation
     {
         if (! self::hasMethod($method)) {
             if (! is_object($this->value) && method_exists(PendingArchExpectation::class, $method)) {
                 $pendingArchExpectation = new PendingArchExpectation($this, []);
 
-                return $pendingArchExpectation->$method(...$parameters); // @phpstan-ignore-line
+                return $pendingArchExpectation->{$method}(...$parameters); // @phpstan-ignore-line
             }
 
             if (! is_object($this->value)) {
@@ -327,7 +327,7 @@ final class Expectation
             }
 
             /* @phpstan-ignore-next-line */
-            return new HigherOrderExpectation($this, call_user_func_array($this->value->$method(...), $parameters));
+            return new HigherOrderExpectation($this, call_user_func_array($this->value->{$method}(...), $parameters));
         }
 
         $closure = $this->getExpectationClosure($method);
@@ -343,7 +343,7 @@ final class Expectation
 
         ExpectationPipeline::for($closure)
             ->send(...$parameters)
-            ->through($this->pipes($method, $expectation, Expectation::class))
+            ->through($this->pipes($method, $expectation, self::class))
             ->run();
 
         return $this;
@@ -397,7 +397,7 @@ final class Expectation
         }
 
         if (self::hasExtend($name)) {
-            $extend = self::$extends[$name]->bindTo($this, Expectation::class);
+            $extend = self::$extends[$name]->bindTo($this, self::class);
 
             if ($extend != false) { // @pest-arch-ignore-line
                 return $extend;

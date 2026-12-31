@@ -97,7 +97,7 @@ final class HigherOrderExpectation
     {
         if (! $this->expectationHasMethod($name)) {
             /* @phpstan-ignore-next-line */
-            return new self($this->original, $this->getValue()->$name(...$arguments));
+            return new self($this->original, $this->getValue()->{$name}(...$arguments));
         }
 
         return $this->performAssertion($name, $arguments);

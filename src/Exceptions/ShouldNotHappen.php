@@ -26,8 +26,8 @@ EOF
             , $message, phpversion(), PHP_OS), 1, $exception);
     }
 
-    public static function fromMessage(string $message): ShouldNotHappen
+    public static function fromMessage(string $message): self
     {
-        return new ShouldNotHappen(new Exception($message));
+        return new self(new Exception($message));
     }
 }

@@ -11,7 +11,7 @@ use Exception;
  */
 final class ExpectationNotFound extends Exception
 {
-    public static function fromName(string $name): ExpectationNotFound
+    public static function fromName(string $name): self
     {
         return new self("The expectation [$name] does not exist. You may register it using [expect()->extend()].");
     }

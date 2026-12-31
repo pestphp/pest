@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-test('error', function (): void {
+test('error', function (): never {
     throw new Exception('error');
 })->skip(! isset($_SERVER['COLLISION_TEST']));
 

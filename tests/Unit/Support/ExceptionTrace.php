@@ -3,7 +3,7 @@
 use Pest\Support\ExceptionTrace;
 
 it('ensures the given closures reports the correct class name', function (): void {
-    $closure = function (): void {
+    $closure = function (): never {
         throw new Exception('Call to undefined method P\Tests\IntentionallyNotExisting::testBasic().');
     };
 
