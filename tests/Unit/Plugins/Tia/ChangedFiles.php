@@ -596,7 +596,7 @@ it('reads the baseline of many large changed files within a small memory limit',
     }
 
     $script = 'require '.var_export(dirname(__DIR__, 4).'/vendor/autoload.php', true).';'
-        .'echo json_encode(new Pest\Plugins\Tia\ChangedFiles('.var_export($root, true).')->since('.var_export($sha, true).'));';
+        .('echo json_encode(new '.ChangedFiles::class.'(').var_export($root, true).')->since('.var_export($sha, true).'));';
 
     $process = new Process([PHP_BINARY, '-d', 'memory_limit=64M', '-r', $script]);
     $process->run();

@@ -53,7 +53,7 @@ final class EachExpectation
     {
         foreach ($this->original->value as $item) {
             /* @phpstan-ignore-next-line */
-            $this->opposite ? expect($item)->not()->$name(...$arguments) : expect($item)->$name(...$arguments);
+            $this->opposite ? expect($item)->not()->{$name}(...$arguments) : expect($item)->{$name}(...$arguments);
         }
 
         $this->opposite = false;
@@ -67,6 +67,6 @@ final class EachExpectation
     public function __get(string $name): self
     {
         /* @phpstan-ignore-next-line */
-        return $this->$name();
+        return $this->{$name}();
     }
 }

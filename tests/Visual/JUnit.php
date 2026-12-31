@@ -42,6 +42,15 @@ test('junit output', function () use ($normalizedPath, $run): void {
         ->and($result['testsuite']['testcase'][0]['@attributes'])->name->toBe('it can pass with comparison')->file->toBe($normalizedPath('tests/Fixtures/Suites/SuccessOnly.php::it can pass with comparison'))->class->toBe('Tests\Fixtures\Suites\SuccessOnly')->classname->toBe('Tests.Fixtures.Suites.SuccessOnly')->assertions->toBe('1')->time->toStartWith('0.0');
 });
 
+test('junit output is well-formed when a dataset name holds invalid bytes', function () use ($run): void {
+    $result = $run('tests/Fixtures/Suites/InvalidDatasetNames.php');
+
+    expect($result['testsuite']['@attributes'])
+        ->tests->toBe('2')
+        ->errors->toBe('0')
+        ->failures->toBe('0');
+});
+
 test('junit with parallel', function () use ($normalizedPath, $run): void {
     $result = $run('tests/Fixtures/Suites/SuccessOnly.php', '--parallel', '--processes=1', '--filter', 'can pass with comparison');
 

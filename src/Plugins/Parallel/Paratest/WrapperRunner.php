@@ -26,6 +26,7 @@ use PHPUnit\Event\Facade as EventFacade;
 use PHPUnit\Event\Test\AfterLastTestMethodFailed;
 use PHPUnit\Event\TestRunner\WarningTriggered;
 use PHPUnit\Runner\CodeCoverage;
+use PHPUnit\Runner\Exception as RunnerException;
 use PHPUnit\Runner\TestRunHistory\DefaultTestRunHistory;
 use PHPUnit\TestRunner\TestResult\Facade as TestResultFacade;
 use PHPUnit\TestRunner\TestResult\TestResult;
@@ -476,6 +477,8 @@ final class WrapperRunner implements RunnerInterface
                 $testResultSum->numberOfIssuesIgnoredByBaseline() + $testResult->numberOfIssuesIgnoredByBaseline(),
                 self::numberOfDeprecationsByTrigger($testResultSum, $testResult),
                 array_merge($testResultSum->retriedTests(), $testResult->retriedTests()),
+                null,
+                $testResultSum->wasExecutionAborted() || $testResult->wasExecutionAborted(),
             );
         }
 
@@ -516,6 +519,8 @@ final class WrapperRunner implements RunnerInterface
             $testResultSum->numberOfIssuesIgnoredByBaseline(),
             self::numberOfDeprecationsByTrigger($testResultSum),
             $testResultSum->retriedTests(),
+            null,
+            $testResultSum->wasExecutionAborted(),
         );
 
         self::$result = $testResultSum;
@@ -529,7 +534,10 @@ final class WrapperRunner implements RunnerInterface
                 $resultCacheSum->mergeWith($resultCache);
             }
 
-            $resultCacheSum->persist();
+            try {
+                $resultCacheSum->persist();
+            } catch (RunnerException) {
+            }
         }
 
         $this->printer->printResults(

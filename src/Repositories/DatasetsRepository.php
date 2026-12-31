@@ -184,7 +184,7 @@ final class DatasetsRepository
         /** @var string|null $closestScopeDatasetKey */
         $closestScopeDatasetKey = array_reduce(
             array_keys($matchingDatasets),
-            fn (string|int|null $keyA, string|int|null $keyB): string|int|null => $keyA !== null && strlen((string) $keyA) > strlen((string) $keyB) ? $keyA : $keyB
+            fn (?string $keyA, string $keyB): string => $keyA !== null && strlen($keyA) > strlen($keyB) ? $keyA : $keyB
         );
 
         if ($closestScopeDatasetKey === null) {

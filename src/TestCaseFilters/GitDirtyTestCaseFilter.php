@@ -32,8 +32,6 @@ final class GitDirtyTestCaseFilter implements TestCaseFilter
             $this->loadChangedFiles();
         }
 
-        assert(is_array($this->changedFiles));
-
         $relativePath = str_replace($this->projectRoot, '', $testCaseFilename);
         $relativePath = str_replace(DIRECTORY_SEPARATOR, '/', $relativePath);
 

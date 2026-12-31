@@ -10,7 +10,7 @@
       2▕ 
       3▕ declare(strict_types=1);
       4▕ 
-      5▕ test('error', function (): void {
+      5▕ test('error', function (): never {
   ➜   6▕     throw new Exception('error');
       7▕ })->skip(! isset($_SERVER['COLLISION_TEST']));
       8▕ 

@@ -38,7 +38,7 @@ final class TestSuite
 
     public string $rootPath;
 
-    private static ?TestSuite $instance = null;
+    private static ?self $instance = null;
 
     public function __construct(
         string $rootPath,
@@ -60,9 +60,9 @@ final class TestSuite
     public static function getInstance(
         ?string $rootPath = null,
         ?string $testPath = null,
-    ): TestSuite {
+    ): self {
         if (is_string($rootPath) && is_string($testPath)) {
-            self::$instance = new TestSuite($rootPath, $testPath);
+            self::$instance = new self($rootPath, $testPath);
 
             foreach (Plugin::$callables as $callable) {
                 $callable();

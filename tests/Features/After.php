@@ -45,9 +45,9 @@ it('can run after test twice', function (): void {
     $this->count++;
 });
 
-it('does not run when skipped', function (): void {
+it('does not run when skipped', function (): never {
     dd('This should not run 1');
-})->skip()->after(function (): void {
+})->skip()->after(function (): never {
     dd('This should not run 2');
 });
 
@@ -88,9 +88,9 @@ afterEach(function (): void {
 });
 
 describe('something', function (): void {
-    it('does not run when skipped', function (): void {
+    it('does not run when skipped', function (): never {
         dd('This should not run 3');
-    })->skip()->after(function (): void {
+    })->skip()->after(function (): never {
         dd('This should not run 4');
     });
 
@@ -146,7 +146,7 @@ test('high order test with skip')
     ->skip()
     ->defer(fn () => $this->count++)
     ->expect(fn () => $this->count)->toBe(1)
-    ->after(function (): void {
+    ->after(function (): never {
         dd('This should not run 5');
     });
 

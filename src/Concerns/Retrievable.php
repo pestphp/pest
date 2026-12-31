@@ -24,6 +24,6 @@ trait Retrievable
         }
 
         // @phpstan-ignore-next-line
-        return $value->$key ?? $default;
+        return $value->{$key} ?? $default;
     }
 }

@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace PHPUnit\Event\Code;
 
+use Error;
 use NunoMaduro\Collision\Contracts\RenderableOnCollisionEditor;
 use PHPUnit\Event\NoPreviousThrowableException;
 use PHPUnit\Framework\Exception;
@@ -53,6 +54,7 @@ final readonly class ThrowableBuilder
             ThrowableToStringMapper::map($t),
             $trace,
             $previous,
+            $t instanceof Error,
         );
     }
 }

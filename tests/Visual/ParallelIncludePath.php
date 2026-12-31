@@ -1,5 +1,6 @@
 <?php
 
+use Pest\Plugins\Parallel\Handlers\IncludePath;
 use Symfony\Component\Process\Process;
 
 $run = function (array $arguments): Process {
@@ -34,7 +35,7 @@ test('parallel resolves requires through the include path', function (array $arg
 
 test('parallel places the include path before the argument separator', function (): void {
     $process = new Process(
-        ['php', '-r', 'require "vendor/autoload.php"; echo json_encode((new Pest\\Plugins\\Parallel\\Handlers\\IncludePath)->handleArguments(["--include-path", "lib", "--", "tests/Foo"]));'],
+        ['php', '-r', 'require "vendor/autoload.php"; echo json_encode((new '.IncludePath::class.')->handleArguments(["--include-path", "lib", "--", "tests/Foo"]));'],
         dirname(__DIR__, 2),
     );
 

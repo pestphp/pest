@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Fixture\App\Calculator;
 use Pest\Plugins\Tia;
 use Pest\Support\Coverage;
 use Tests\Fixtures\Tia\GitRepo;
@@ -275,7 +276,7 @@ test('an uncommitted change in a shared PHP dependency outside the project leave
         '',
         'function shared_greeting(string $name): string',
         '{',
-        '    (new \\Fixture\\App\\Calculator)->add(1, 1);',
+        '    (new \\'.Calculator::class.')->add(1, 1);',
         '',
         '    return sprintf(\'Hello, %s!\', $name);',
         '}',

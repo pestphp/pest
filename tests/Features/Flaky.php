@@ -178,7 +178,7 @@ it('retries php errors', function (): void {
     expect(true)->toBeTrue();
 })->flaky(tries: 3);
 
-it('works with throws and flaky', function (): void {
+it('works with throws and flaky', function (): never {
     throw new RuntimeException('Expected exception');
 })->throws(RuntimeException::class, 'Expected exception')->flaky(tries: 2);
 

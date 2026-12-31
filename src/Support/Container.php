@@ -13,7 +13,7 @@ use ReflectionParameter;
  */
 final class Container
 {
-    private static ?Container $instance = null;
+    private static ?self $instance = null;
 
     /**
      * @var array<string, object|string>
@@ -22,7 +22,7 @@ final class Container
 
     public static function getInstance(): self
     {
-        if (! self::$instance instanceof Container) {
+        if (! self::$instance instanceof self) {
             self::$instance = new self;
         }
 

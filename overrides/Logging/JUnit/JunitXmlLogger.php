@@ -349,7 +349,7 @@ final class JunitXmlLogger
         $buffer = $this->converter->getTestCaseMethodName($event->test());
         $throwable = $event->throwable();
         $buffer .= trim(
-            $this->converter->getExceptionMessage($throwable).PHP_EOL.
+            $this->converter->getExceptionMessage($throwable)."\n".
             $this->converter->getExceptionDetails($throwable),
         );
 
@@ -401,10 +401,9 @@ final class JunitXmlLogger
         assert($test instanceof TestMethod);
 
         return sprintf(
-            '%s::%s%s',
+            "%s::%s\n",
             $test->className(),
             $this->name($test),
-            PHP_EOL,
         );
     }
 
@@ -451,8 +450,8 @@ final class JunitXmlLogger
 
         $test = $event->test();
         $file = $this->converter->getTestCaseLocation($test);
-        $testCase->setAttribute('name', $this->converter->getTestCaseMethodName($test));
-        $testCase->setAttribute('file', $file);
+        $testCase->setAttribute('name', Xml::sanitize($this->converter->getTestCaseMethodName($test)));
+        $testCase->setAttribute('file', Xml::sanitize($file));
         if ($test->isTestMethod()) {
             assert($test instanceof TestMethod);
 

@@ -11,6 +11,7 @@ use PHPUnit\TextUI\CliArguments\Builder as CliConfigurationBuilder;
 use PHPUnit\TextUI\CliArguments\XmlConfigurationFileFinder;
 use PHPUnit\TextUI\XmlConfiguration\DefaultConfiguration;
 use PHPUnit\TextUI\XmlConfiguration\Loader;
+use PHPUnit\Util\Filesystem;
 
 /**
  * @internal
@@ -40,6 +41,12 @@ final class Cache implements HandlesArguments
             }
 
             if (! $xmlConfiguration->phpunit()->hasCacheDirectory()) {
+                if (! Filesystem::isWritableDirectory(self::TEMPORARY_FOLDER)) {
+                    return $this->hasTestRunHistoryArgument($arguments)
+                        ? $arguments
+                        : $this->pushArgument('--do-not-record-test-run-history', $arguments);
+                }
+
                 $arguments = $this->pushArgument('--cache-directory', $arguments);
                 $arguments = $this->pushArgument((string) realpath(self::TEMPORARY_FOLDER), $arguments);
             }
