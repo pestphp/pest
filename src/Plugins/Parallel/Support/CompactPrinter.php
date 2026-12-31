@@ -14,8 +14,11 @@ use PHPUnit\Event\Telemetry\HRTime;
 use PHPUnit\Event\Telemetry\Info;
 use PHPUnit\Event\Telemetry\MemoryUsage;
 use PHPUnit\Event\Telemetry\Snapshot;
+use PHPUnit\Event\TestRunner\DeprecationTriggered;
+use PHPUnit\Event\TestRunner\WarningTriggered;
 use PHPUnit\TestRunner\TestResult\TestResult as PHPUnitTestResult;
 use SebastianBergmann\Timer\Duration;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Output\ConsoleOutput;
 use Symfony\Component\Console\Output\OutputInterface;
 use Termwind\Terminal;
@@ -93,6 +96,24 @@ final class CompactPrinter
         $this->output->write(sprintf('<fg=%s;options=bold>%s</>', $color, $icon));
 
         $this->processed++;
+    }
+
+    public function testRunnerWarnings(PHPUnitTestResult $testResult): void
+    {
+        $messages = array_unique(array_map(
+            fn (DeprecationTriggered|WarningTriggered $event): string => $event->message(),
+            [...$testResult->testRunnerTriggeredDeprecationEvents(), ...$testResult->testRunnerTriggeredWarningEvents()],
+        ));
+
+        if ($messages === []) {
+            return;
+        }
+
+        $this->output->writeln('');
+
+        foreach ($messages as $message) {
+            $this->style->writeWarning(OutputFormatter::escape($message));
+        }
     }
 
     public function errors(State $state): void
