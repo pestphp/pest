@@ -732,6 +732,7 @@ test('an ignored file under an include path that does not change keeps the repla
 
     expect($result->exitCode)->toBe(0, $result->describe())
         ->and($result->output)->not->toContain('packages/shared/generated.php')
+        ->and($project->graph()['baselines']['master']['tree'])->toHaveKey('../packages/shared/generated.php')
         ->and($result->replayed())->toBe(Project::TOTAL_TESTS, $result->describe());
 })->skipOnWindows();
 

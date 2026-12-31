@@ -195,6 +195,9 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
 
     private ?string $startSha = null;
 
+    /** @var array<string, string> */
+    private array $startTree = [];
+
     /**
      * @var array<string, string>|null
      */
@@ -696,8 +699,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
             return;
         }
 
-        $changedFiles = new ChangedFiles($projectRoot);
-        $currentSha = $changedFiles->currentSha();
+        $currentSha = new ChangedFiles($projectRoot)->currentSha();
 
         $currentFingerprint = Fingerprint::compute($projectRoot, $this->configuration, $this->originalArguments);
 
@@ -728,11 +730,8 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
 
         $graph = $this->loadGraph($projectRoot) ?? new Graph($projectRoot);
         $graph->setFingerprint($currentFingerprint);
-        $graph->setRecordedAtSha($this->branch, $currentSha);
-        $graph->setLastRunTree(
-            $this->branch,
-            $changedFiles->baselineTree($currentSha, ExternalSources::ignoredInputs($projectRoot, $this->originalArguments)),
-        );
+        $graph->setRecordedAtSha($this->branch, $this->startSha);
+        $graph->setLastRunTree($this->branch, $this->startTree);
         $graph->replaceEdges($perTest, keepExisting: $this->piggybackCoverage);
         $graph->replaceTestTables($perTestTables);
         $graph->replaceTestInertiaComponents($perTestInertia);
@@ -798,8 +797,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
             return $exitCode;
         }
 
-        $changedFiles = new ChangedFiles($projectRoot);
-        $currentSha = $changedFiles->currentSha();
+        $currentSha = new ChangedFiles($projectRoot)->currentSha();
 
         $currentFingerprint = Fingerprint::compute($projectRoot, $this->configuration, $this->originalArguments);
 
@@ -836,11 +834,8 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
 
         $graph = $this->loadGraph($projectRoot) ?? new Graph($projectRoot);
         $graph->setFingerprint($currentFingerprint);
-        $graph->setRecordedAtSha($this->branch, $currentSha);
-        $graph->setLastRunTree(
-            $this->branch,
-            $changedFiles->baselineTree($currentSha, ExternalSources::ignoredInputs($projectRoot, $this->originalArguments)),
-        );
+        $graph->setRecordedAtSha($this->branch, $this->startSha);
+        $graph->setLastRunTree($this->branch, $this->startTree);
 
         [$finalised, $finalisedTables, $finalisedInertia] = $this->consumePartials($partialKeys);
 
@@ -965,8 +960,9 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
         }
 
         $fingerprint = Fingerprint::compute($projectRoot, $this->configuration, $this->originalArguments);
+        $changedFiles = new ChangedFiles($projectRoot);
         $this->startFingerprint = $fingerprint;
-        $this->startSha = new ChangedFiles($projectRoot)->currentSha();
+        $this->startSha = $changedFiles->currentSha();
         $this->ignoredInputsAtStart = $this->ignoredInputHashes($projectRoot);
 
         if ($forceRebuild && $this->canRebuildGraph()) {
@@ -991,7 +987,6 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
         }
 
         if ($graph instanceof Graph) {
-            $changedFiles = new ChangedFiles($projectRoot);
             $branchSha = $graph->recordedAtSha($this->branch);
 
             if ($branchSha !== null
@@ -1049,12 +1044,15 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
             if ($this->driftLabel === null) {
                 $this->freshGraphReason = 'recording a coverage baseline';
             }
-
-            return $this->enterRecordMode($arguments);
+        } elseif ($graph instanceof Graph) {
+            return $this->enterReplayMode($graph, $projectRoot, $arguments);
         }
 
-        if ($graph instanceof Graph) {
-            return $this->enterReplayMode($graph, $projectRoot, $arguments);
+        if ($this->graphUnreachable || $this->piggybackCoverage || $this->canRebuildGraph()) {
+            $this->startTree = $changedFiles->baselineTree(
+                $this->startSha,
+                ExternalSources::ignoredInputs($projectRoot, $this->originalArguments),
+            );
         }
 
         return $this->enterRecordMode($arguments);
@@ -1345,11 +1343,19 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
         }
 
         $outsideProject = $changedFiles->outsideProject();
+        $ignoredInputs = ExternalSources::ignoredInputs($projectRoot, $this->originalArguments);
+
+        if (! $this->scoped) {
+            $this->startTree = $branchSha === $this->startSha && $ignoredInputs === []
+                ? $changedFiles->snapshotTree($changed)
+                : $changedFiles->baselineTree($this->startSha, $ignoredInputs);
+        }
 
         [$changed, $changedExternalInputs] = $changedFiles->changedSinceLastRun(
             $changed,
-            ExternalSources::ignoredInputs($projectRoot, $this->originalArguments),
+            $ignoredInputs,
             $graph->lastRunTree($this->branch),
+            $this->startTree,
         );
 
         $externalChanges = array_values(array_unique([
@@ -2198,8 +2204,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
             return;
         }
 
-        $changedFiles = new ChangedFiles($projectRoot);
-        $currentSha = $changedFiles->currentSha();
+        $currentSha = new ChangedFiles($projectRoot)->currentSha();
 
         if ($this->headMovedDuringRun($currentSha)) {
             $this->renderHeadMovedDuringRun('keeping the baseline from before the run');
@@ -2213,14 +2218,11 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
             return;
         }
 
-        if ($currentSha !== null) {
-            $graph->setRecordedAtSha($this->branch, $currentSha);
+        if ($this->startSha !== null) {
+            $graph->setRecordedAtSha($this->branch, $this->startSha);
         }
 
-        $graph->setLastRunTree(
-            $this->branch,
-            $changedFiles->baselineTree($currentSha, ExternalSources::ignoredInputs($projectRoot, $this->originalArguments)),
-        );
+        $graph->setLastRunTree($this->branch, $this->startTree);
 
         $this->saveGraph($graph);
     }
@@ -2430,6 +2432,7 @@ final class Tia implements AddsOutput, HandlesArguments, HandlesOriginalArgument
             $changedFiles->since($graph->recordedAtSha($this->branch)) ?? [],
             ExternalSources::ignoredInputs($projectRoot, $this->originalArguments),
             $graph->lastRunTree($this->branch),
+            [],
         );
 
         return $changed === [] ? [] : array_fill_keys($graph->affected($changed), true);

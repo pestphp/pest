@@ -341,6 +341,7 @@ test('a graph whose recorded commit is gone is re-anchored, not warned about for
     $recordedSha = $project->graph()['baselines']['master']['sha'];
 
     $project->git()->run(['reset', '--quiet', '--hard', 'HEAD~1']);
+    $project->write('pending.txt', 'before the run');
     $project->snapshot();
 
     $first = $project->pest('--tia', ...$arguments);
@@ -348,6 +349,7 @@ test('a graph whose recorded commit is gone is re-anchored, not warned about for
     expect($first->exitCode)->toBe(0, $first->describe())
         ->and($first->output)->toContain('no longer reachable')
         ->and($first->tally())->toContain(Project::TOTAL_TESTS.' passed')
+        ->and($project->graph()['baselines']['master']['tree'])->toHaveKey('pending.txt')
         ->and($project->graph()['baselines']['master']['sha'])->not->toBe($recordedSha)
         ->and($project->graph()['baselines']['master']['sha'])->toBe($project->git()->sha());
 

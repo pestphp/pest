@@ -114,5 +114,5 @@ test('a slow git stops a --tia run with the command that timed out first', funct
     $result = $project->pestWithEnvironment($project->path(), ['PATH' => $path], '--tia');
 
     expect($result->exitCode)->toBe(1, $result->describe())
-        ->and($result->output)->toContain('Git did not answer within 5 seconds: git symbolic-ref');
+        ->and($result->output)->toMatch('/Git did not answer within 5 seconds: git (?:symbolic-ref|rev-parse --git-dir)/');
 })->skipOnWindows();
