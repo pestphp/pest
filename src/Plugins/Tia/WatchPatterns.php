@@ -178,6 +178,23 @@ final class WatchPatterns
     }
 
     /**
+     * @param  array<int, string>  $changedFiles  Project-relative paths.
+     * @return array<int, string> Project-relative test dirs/files.
+     */
+    public function matchedCustomDirectories(array $changedFiles): array
+    {
+        $matched = [];
+
+        foreach ($changedFiles as $file) {
+            foreach ($this->matchingDirectories($this->patterns, $file) as $dir) {
+                $matched[$dir] = true;
+            }
+        }
+
+        return Arr::stringKeys($matched);
+    }
+
+    /**
      * @param  array<string, array<int, string>>  $patterns
      * @return list<string>
      */

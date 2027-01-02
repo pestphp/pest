@@ -130,6 +130,7 @@ final class Graph
 
         $this->applyWatchPatternFallback(
             $nonMigrationPaths,
+            $migrationPaths,
             $unparseableMigrations,
             $preciselyHandledPages,
             $sharedFilesResolved,
@@ -642,6 +643,7 @@ final class Graph
 
     /**
      * @param  list<string>  $nonMigrationPaths
+     * @param  list<string>  $migrationPaths
      * @param  list<string>  $unparseableMigrations
      * @param  array<string, true>  $preciselyHandledPages
      * @param  array<string, true>  $sharedFilesResolved
@@ -650,6 +652,7 @@ final class Graph
      */
     private function applyWatchPatternFallback(
         array $nonMigrationPaths,
+        array $migrationPaths,
         array $unparseableMigrations,
         array $preciselyHandledPages,
         array $sharedFilesResolved,
@@ -657,6 +660,7 @@ final class Graph
         array &$affectedSet,
     ): void {
         $watchedPaths = $unparseableMigrations;
+        $linkedPaths = array_diff($migrationPaths, $unparseableMigrations);
 
         foreach ($nonMigrationPaths as $rel) {
             if (isset($preciselyHandledPages[$rel])) {
@@ -670,13 +674,18 @@ final class Graph
             }
             if (! isset($this->fileIds[$rel]) || $this->isFrameworkBootPath($rel)) {
                 $watchedPaths[] = $rel;
+            } else {
+                $linkedPaths[] = $rel;
             }
         }
 
         /** @var WatchPatterns $watchPatterns */
         $watchPatterns = Container::getInstance()->get(WatchPatterns::class);
 
-        $dirs = $watchPatterns->matchedDirectories($this->projectRoot, $watchedPaths);
+        $dirs = [
+            ...$watchPatterns->matchedDirectories($this->projectRoot, $watchedPaths),
+            ...$watchPatterns->matchedCustomDirectories($linkedPaths),
+        ];
         $allTestFiles = array_keys($this->edges);
 
         foreach ($watchPatterns->testsUnderDirectories($dirs, $allTestFiles) as $testFile) {
