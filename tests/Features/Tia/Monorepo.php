@@ -548,6 +548,131 @@ test('a change under a symlink that leaves the project runs the full suite', fun
         ->and($result->replayed())->toBe(0, $result->describe());
 })->skipOnWindows();
 
+function tiaSharedTemplateGreeting(): string
+{
+    return implode("\n", [
+        '<?php',
+        '',
+        'declare(strict_types=1);',
+        '',
+        'function shared_greeting(string $name): string',
+        '{',
+        "    return sprintf((string) file_get_contents(__DIR__.'/greeting.txt'), \$name);",
+        '}',
+        '',
+    ]);
+}
+
+/**
+ * @return array{0: Project, 1: string}
+ */
+function tiaMonorepoWithLinkedPackage(?string $checkout = null): array
+{
+    $project = Project::make('master');
+    $nested = $project->nested();
+    $checkout ??= $project->path('packages/shared');
+
+    if (! is_dir($checkout)) {
+        mkdir($checkout, 0755, true);
+    }
+
+    file_put_contents($checkout.'/greeting.php', tiaSharedTemplateGreeting());
+    file_put_contents($checkout.'/greeting.txt', 'Hello, %s!');
+
+    mkdir($nested.'/vendor/composer', 0755, true);
+    mkdir($nested.'/vendor/acme', 0755, true);
+    symlink($checkout, $nested.'/vendor/acme/shared');
+    $project->write('nested/vendor/composer/installed.json', (string) json_encode([
+        'packages' => [['name' => 'acme/shared', 'dist' => ['type' => 'zip', 'url' => 'https://example.com/shared.zip'], 'install-path' => '../acme/shared']],
+    ]));
+
+    $project->write('nested/tests/Pest.php', implode("\n", [
+        '<?php',
+        '',
+        'declare(strict_types=1);',
+        '',
+        "require_once __DIR__.'/../vendor/acme/shared/greeting.php';",
+        "require_once __DIR__.'/../app/Calculator.php';",
+        "require_once __DIR__.'/../app/Greeter.php';",
+        '',
+    ]));
+    $project->write('nested/app/Greeter.php', implode("\n", [
+        '<?php',
+        '',
+        'declare(strict_types=1);',
+        '',
+        'namespace Fixture\\App;',
+        '',
+        'final class Greeter',
+        '{',
+        '    public function greet(string $name): string',
+        '    {',
+        '        return \\shared_greeting($name);',
+        '    }',
+        '}',
+        '',
+    ]));
+    $project->git()->commit('load a package that the vendor directory links');
+
+    return [$project, $nested];
+}
+
+test('a change in a checkout that the vendor directory links does not replay', function (string $file, string $contents, array $paths): void {
+    [$project, $nested] = tiaMonorepoWithLinkedPackage();
+    $project->seedFor($nested, 'master');
+
+    $replay = $project->pestIn($nested, '--tia', ...$paths);
+
+    expect($replay->exitCode)->toBe(0, $replay->describe())
+        ->and($replay->replayed())->toBeGreaterThan(0, $replay->describe());
+
+    $project->write('packages/shared/'.$file, $contents);
+    $project->git()->commit('break the linked package');
+
+    $result = $project->pestIn($nested, '--tia', ...$paths);
+
+    expect($result->exitCode)->not->toBe(0, $result->describe())
+        ->and($result->output)->toContain('this project loads from outside its root')
+        ->and($result->replayed())->toBe(0, $result->describe())
+        ->and($result->tally())->toContain('2 failed');
+})->with([
+    'a PHP file' => ['greeting.php', tiaSharedGreeting('Goodbye, %s!')],
+    'a file the package reads' => ['greeting.txt', 'Goodbye, %s!'],
+])->with([
+    'complete run' => [[]],
+    'partial run' => [['tests/Unit/GreeterTest.php']],
+])->skipOnWindows();
+
+test('a checkout outside the repository that the vendor directory links runs the full suite and records nothing', function (): void {
+    $checkout = sys_get_temp_dir().DIRECTORY_SEPARATOR.'pest-tia-checkout-'.bin2hex(random_bytes(8));
+
+    try {
+        [$project, $nested] = tiaMonorepoWithLinkedPackage($checkout);
+        $project->seedFor($nested, 'master');
+        $recorded = $project->graph();
+
+        $green = $project->pestIn($nested, '--tia');
+
+        expect($green->exitCode)->toBe(0, $green->describe())
+            ->and($green->replayed())->toBe(0, $green->describe())
+            ->and($green->output)->toContain('recording nothing')
+            ->and($project->graph())->toBe($recorded);
+
+        file_put_contents($checkout.'/greeting.txt', 'Goodbye, %s!');
+
+        $broken = $project->pestIn($nested, '--tia');
+
+        expect($broken->exitCode)->not->toBe(0, $broken->describe())
+            ->and($broken->replayed())->toBe(0, $broken->describe())
+            ->and($broken->tally())->toContain('2 failed')
+            ->and($project->graph())->toBe($recorded);
+    } finally {
+        @unlink($checkout.'/greeting.php');
+        @unlink($checkout.'/greeting.txt');
+        @rmdir($checkout);
+    }
+})->skipOnWindows();
+
 test('a change declared only by the configuration argument runs the full suite', function (): void {
     [$project, $nested] = tiaMonorepo();
 
