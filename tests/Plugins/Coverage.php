@@ -359,6 +359,16 @@ test('mergeAndReportShardsCoverage fails when a file belongs to another number o
     }
 });
 
+test('countShardsInSuite rejects an extra shard outside the range', function (string $extra): void {
+    $output = new BufferedOutput;
+    $plugin = new Coverage($output);
+
+    $result = (fn () => $this->countShardsInSuite(['1-of-2.cov', '2-of-2.cov', $extra]))->call($plugin);
+
+    expect($result)->toBeNull()
+        ->and($output->fetch())->toContain($extra);
+})->with(['0-of-2.cov', '3-of-2.cov']);
+
 test('mergeAndReportShardsCoverage merges two shards into one total', function (): void {
     $dir = sys_get_temp_dir().DIRECTORY_SEPARATOR.'pest-shards-'.uniqid();
     mkdir($dir, 0755, true);
