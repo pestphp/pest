@@ -15,6 +15,13 @@ use ReflectionClass;
  */
 final class Recorder
 {
+    private const array DATABASE_TRAITS = [
+        'Illuminate\\Foundation\\Testing\\DatabaseMigrations',
+        'Illuminate\\Foundation\\Testing\\DatabaseTransactions',
+        'Illuminate\\Foundation\\Testing\\DatabaseTruncation',
+        'Illuminate\\Foundation\\Testing\\RefreshDatabase',
+    ];
+
     private ?string $currentTestFile = null;
 
     /** @var array<string, array<string, true>> */
@@ -265,25 +272,28 @@ final class Recorder
             return $this->classUsesDatabaseCache[$className] = false;
         }
 
-        static $needles = [
-            'Illuminate\\Foundation\\Testing\\RefreshDatabase' => true,
-            'Illuminate\\Foundation\\Testing\\DatabaseMigrations' => true,
-            'Illuminate\\Foundation\\Testing\\DatabaseTransactions' => true,
-        ];
-
         $reflection = new ReflectionClass($className);
 
         do {
-            foreach (array_keys($reflection->getTraits()) as $traitName) {
-                if (isset($needles[$traitName])) {
-                    return $this->classUsesDatabaseCache[$className] = true;
-                }
+            if ($this->usesDatabaseTrait($reflection)) {
+                return $this->classUsesDatabaseCache[$className] = true;
             }
 
             $reflection = $reflection->getParentClass();
         } while ($reflection !== false && ! $reflection->isInternal());
 
         return $this->classUsesDatabaseCache[$className] = false;
+    }
+
+    /**
+     * @param  ReflectionClass<object>  $reflection
+     */
+    private function usesDatabaseTrait(ReflectionClass $reflection): bool
+    {
+        return array_any(
+            $reflection->getTraits(),
+            fn (ReflectionClass $trait): bool => in_array($trait->getName(), self::DATABASE_TRAITS, true) || $this->usesDatabaseTrait($trait),
+        );
     }
 
     public function linkTable(string $table): void
